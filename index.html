@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>点缺陷</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 布局:页头 + 8 个步骤;主画布(全宽);副画布 | 本步讲解(要点 + 推理链 + 试一试);控制;名词解释;原理与公式。 */
+:root{
+  --bg:#F1F1F5; --surface:#FFFFFF; --surface-2:#F5F5F9; --ink:#191A24; --muted:#5E6072; --line:#D8D9E3;
+  --accent:#4C3FB8; --accent-ink:#FFFFFF; --accent-soft:#E7E4FA;
+  --atom:#3B3D52; --pos:#E03131; --neg:#1C7ED6; --wave:#4C3FB8; --c1:#E8590C; --c2:#2B8A3E; --c3:#C2255C; --gap:#E03131;
+  --grid:rgba(25,26,36,.08); --tick:rgba(25,26,36,.45); --pill:rgba(255,255,255,.93); --canvas:#FBFBFD;
+  --f-ui:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --f-num:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Roboto Mono",Menlo,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0E0E14; --surface:#16161F; --surface-2:#1C1C27; --ink:#E6E6F0; --muted:#9A9CB2; --line:#2B2C3A;
+  --accent:#A89BFF; --accent-ink:#0E0E14; --accent-soft:#25213F;
+  --atom:#C9CBE0; --pos:#FF6B6B; --neg:#74C0FC; --wave:#A89BFF; --c1:#FFA94D; --c2:#69DB7C; --c3:#F783AC; --gap:#FF6B6B;
+  --grid:rgba(230,230,240,.07); --tick:rgba(230,230,240,.45); --pill:rgba(22,22,31,.93); --canvas:#12121A;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0E0E14; --surface:#16161F; --surface-2:#1C1C27; --ink:#E6E6F0; --muted:#9A9CB2; --line:#2B2C3A;
+  --accent:#A89BFF; --accent-ink:#0E0E14; --accent-soft:#25213F;
+  --atom:#C9CBE0; --pos:#FF6B6B; --neg:#74C0FC; --wave:#A89BFF; --c1:#FFA94D; --c2:#69DB7C; --c3:#F783AC; --gap:#FF6B6B;
+  --grid:rgba(230,230,240,.07); --tick:rgba(230,230,240,.45); --pill:rgba(22,22,31,.93); --canvas:#12121A;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{background:var(--bg);color:var(--ink);margin:0}
+body{font-family:var(--f-ui);font-size:15px;line-height:1.6}
+.wrap{max-width:1320px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-direction:column;gap:10px}
+.eyebrow{font-size:12px;letter-spacing:.14em;color:var(--muted);margin:0 0 4px}
+h1{font-size:clamp(24px,3.2vw,34px);line-height:1.15;margin:0;font-weight:750}
+.lede{margin:6px 0 0;color:var(--muted);max-width:86ch}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tab{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;line-height:1.25}
+.tab small{font-size:11.5px;color:var(--muted)}
+.tab:hover{border-color:var(--accent)}
+.tab[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;min-width:0;display:flex;flex-direction:column}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px 12px;padding:10px 14px 8px;flex-wrap:wrap}
+.panel-head b{font-size:14px;font-weight:650}
+.panel-head span{font-size:12px;color:var(--muted)}
+.cv{position:relative;width:100%;background:var(--canvas)}
+.cv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#aBox{aspect-ratio:2.5/1;min-height:240px}
+#bBox{aspect-ratio:1.3/1}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px 16px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.card h2{font-size:13px;margin:0;color:var(--muted);font-weight:600;letter-spacing:.06em}
+.lesson h3{margin:0;font-size:17px}
+.lesson p{margin:0;font-size:14.5px}
+.lesson ul,.lesson ol{margin:0;padding-left:20px;font-size:14px}
+.lesson li+li{margin-top:3px}
+.chain{border-left:3px solid var(--accent);padding:6px 0 6px 12px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.chain .q{font-family:"Times New Roman",Times,serif;font-size:16px;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:4px 8px;overflow-x:auto;white-space:nowrap}
+.chain .q small{font-family:var(--f-ui);font-size:12px;color:var(--muted);margin-left:8px}
+.try{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:14px}
+.try b{color:var(--accent)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 20px;align-items:end}
+.field{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}
+.field label{font-size:13.5px}
+.field output{font-family:var(--f-num);font-size:13px;font-weight:600}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent);margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{font:inherit;font-size:14px;border-radius:8px;padding:7px 12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.read{font-family:var(--f-num);font-size:13.5px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;white-space:pre-wrap}
+.term{border-bottom:1.5px dotted var(--accent);cursor:help}
+.tip{position:fixed;z-index:50;max-width:min(340px,calc(100vw - 24px));background:var(--surface);color:var(--ink);border:1px solid var(--accent);border-radius:8px;padding:9px 11px;font-size:13.5px;line-height:1.55;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.tip b{color:var(--accent)}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.gloss div{border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--surface-2);font-size:13.5px}
+.gloss div b{display:block;color:var(--accent);margin-bottom:2px}
+details.theory{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+details.theory>summary{cursor:pointer;padding:14px 16px;font-weight:650;list-style:none;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+details.theory>summary::-webkit-details-marker{display:none}
+details.theory>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details.theory[open]>summary::before{transform:rotate(45deg)}
+details.theory>summary span{font-weight:400;color:var(--muted);font-size:13px}
+.tb{padding:0 16px 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px}
+.tb h3{font-size:15px;margin:0 0 6px}
+.tb p{margin:0 0 8px}
+.eq{font-family:"Times New Roman",Times,serif;font-size:17px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0 10px;overflow-x:auto;white-space:nowrap}
+@media (max-width:900px){.pair,.tb{grid-template-columns:minmax(0,1fr)} #aBox{aspect-ratio:1.6/1} .tab{flex:1 1 calc(50% - 8px)}}
+</style>
+</head>
+<body>
+<style>
+.ctab{border-collapse:collapse;font-size:13px;width:100%}
+.ctab th,.ctab td{border:1px solid var(--line);padding:3px 7px;text-align:center}
+.ctab th{background:var(--surface-2);color:var(--muted);font-weight:600}
+.kv{font-family:'Times New Roman',serif;font-size:1.08em;white-space:nowrap}
+.kv .ss{display:inline-flex;flex-direction:column;font-size:.62em;line-height:1.02;vertical-align:-.42em;margin-left:1px;font-style:normal}
+.kv .ss i{font-style:normal}
+.eqbox{font-family:'Times New Roman',serif;font-size:17px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:6px 0;overflow-x:auto}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow">材料科学基础 · 徐恒钧(北工大)第三章第一节 + 张联盟(武汉理工)3.1、3.2 · 交互演示</p>
+      <h1>点缺陷:晶体里少了一个、多了一个、换了一个原子</h1>
+      <p class="lede">实际晶体在 0 K 以上总偏离理想排列,这种周期势场的畸变叫<span class="term" data-t="晶体结构缺陷">晶体结构缺陷</span>。本页先给缺陷分类,再讲点缺陷:怎样产生、怎样用符号和方程描述、平衡浓度怎样从自由能推出来、在外力下怎样运动、怎样带来离子导电,以及怎样得到过饱和点缺陷。</p>
+    </div>
+    <div class="tabs" role="group" aria-label="步骤" id="tabs"></div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-head"><b id="aTitle"></b><span id="aSub"></span></div>
+    <div class="cv" id="aBox"><canvas id="cvA"></canvas></div>
+  </section>
+
+  <section class="pair">
+    <div class="panel">
+      <div class="panel-head"><b id="bTitle"></b><span id="bSub"></span></div>
+      <div class="cv" id="bBox"><canvas id="cvB"></canvas></div>
+    </div>
+    <div class="card lesson" id="lesson"></div>
+  </section>
+
+  <section class="card">
+    <h2>控制</h2>
+    <div class="ctl" id="ctl"></div>
+    <div class="btns" id="btns"></div>
+    <div class="read" id="read" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>名词解释(正文里带虚线下划线的词可以点开)</h2>
+    <div class="gloss" id="gloss"></div>
+  </section>
+
+  <details class="theory">
+    <summary>本节要点汇总<span>分类 · 符号 · 三原则 · 浓度公式 · 运动 · 电导</span></summary>
+    <div class="tb">
+      <section><h3>分类</h3><p>几何形态:点(0 维)、线(1 维)、面(2 维)、体(3 维)缺陷。产生原因:热缺陷(本征)、杂质(组成)缺陷、非化学计量缺陷、电荷缺陷、辐照缺陷。</p></section>
+      <section><h3>热缺陷</h3><p>弗伦克尔:空位与间隙质点成对出现(剩余空隙大,如 CaF₂、AgBr)。肖特基:质点迁到表面,内部留下空位,离子晶体中正负离子空位按比例出现(剩余空隙小,如 NaCl、MgO)。</p></section>
+      <section><h3>写缺陷方程的三原则</h3><p>位置关系(基质正负离子格点数之比不变)、质量平衡(下标不影响质量,空位质量为零)、电中性(两边有效电荷相等)。</p></section>
+      <section><h3>平衡浓度</h3><div class="eq">单质空位 n/N = exp(ΔS_f/k)·exp(−E_v/kT) = A exp(−E_v/kT)
+MX 肖特基 n/N = exp(−ΔG_s/2kT),弗伦克尔 n/N = exp(−ΔG_F/2kT)
+CaF₂ 肖特基 [V″_Ca] = (1/4)^{1/3} exp(−ΔG/3RT)</div></section>
+      <section><h3>外力下的运动</h3><div class="eq">v = ±a ν exp(−E/kT) · 2 sinh(Fa/2kT)(空位取负号,逆外力方向)</div></section>
+      <section><h3>离子电导</h3><div class="eq">σ = Σ nᵢzᵢeμᵢ;纯 MX 晶体 σ = n z²e² D / kT(能斯特–爱因斯坦方程)</div></section>
+    </div>
+  </details>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2, PI = Math.PI, kB = 8.617e-5;
+const GL = {
+  '晶体结构缺陷': '实际晶体中质点排列偏离理想点阵的结构不完整性;张联盟定义为“晶体点阵结构中周期性势场的畸变”。',
+  '点缺陷': '三维方向上尺寸都很小(约一个或几个原子间距)的缺陷,也叫零维缺陷,如空位、间隙原子、杂质原子、色心。',
+  '线缺陷': '一维方向尺寸较长、另两维很小的缺陷,即位错。',
+  '面缺陷': '二维方向延伸、第三维很小的缺陷,如表面、晶界、相界、堆垛层错。',
+  '体缺陷': '局部三维空间偏离理想排列的缺陷,如第二相粒子团、空位团。',
+  '空位': '正常格点上没有被质点占据,成为空结点。',
+  '间隙原子': '进入晶格间隙位置的原子;是晶体本身的原子时叫自间隙原子,是外来原子时叫间隙杂质原子。',
+  '置换原子': '外来原子占据了基质原子的正常格点。',
+  '热缺陷': '由热起伏使质点离开平衡位置而产生的空位和(或)间隙质点,又叫本征缺陷,浓度随温度升高而增大。',
+  '能量起伏': '同一温度下各原子的热振动能量并不相同,而且同一原子在不同瞬间的能量也在变化,总有一部分原子能量远高于平均值。',
+  '弗伦克尔缺陷': '质点离开正常格点进入晶格间隙,空位与间隙质点成对出现。',
+  '肖特基缺陷': '质点由内部迁移到表面(或内界面)的新位置,晶体内部留下空位;离子晶体中正、负离子空位按化学式比例出现。',
+  '杂质缺陷': '外加杂质引入而产生的缺陷,又叫组成缺陷;杂质含量在溶解度范围内时,其浓度与温度无关。',
+  '非化学计量缺陷': '组成偏离定比定律而形成的缺陷,如 Fe₁₋ₓO、Zn₁₊ₓO,化学组成随周围气氛性质及其分压而变化。',
+  '电荷缺陷': '质点排列的周期性未被破坏,但电子激发到导带、价带留下空穴,使周期势场畸变而产生的缺陷。',
+  '辐照缺陷': '材料在高能粒子或射线辐照下产生的结构不完整性,如色心、位错环、大量空位与间隙原子。',
+  '色心': '能吸收可见光而使晶体着色的点缺陷,例如卤化碱晶体中俘获了电子的负离子空位(F 心)。',
+  'Kröger–Vink 符号': '目前最常用的点缺陷符号:主符号表示是什么,下标表示在哪个位置,上标表示有效电荷(· 为正,′ 为负,× 或不写为零)。',
+  '有效电荷': '缺陷所在位置上的实际电荷减去该位置在理想晶体中原有的电荷。',
+  '缔合中心': '电性相反的缺陷靠近到一定程度时,在库仑力作用下缔合成一组,写在圆括号内,如 (V′_Na V·_Cl)。',
+  '缺陷反应方程': '把缺陷当作化学物质,用符号写出的产生、复合或杂质溶入过程的方程,要满足位置关系、质量平衡和电中性。',
+  '位置关系': '化合物 MₐXᵦ 中,无论有无缺陷,正、负离子格点数之比始终为 a:b;强调的是格点数之比,而不是原子数之比。',
+  '组态熵': '由微观排列方式数 Ω(或 W)决定的熵 ΔS_c = k ln Ω;n 个空位在 N+n 个格点上的排列方式数 Ω = (N+n)!/(N!n!)。',
+  '振动熵': '形成缺陷后周围原子振动状态改变引起的熵变,每个空位记作 ΔS_f(ΔS_v)。',
+  '空位形成能': '形成一个空位时晶体内能(焓)的增加 E_v(Δh)。',
+  '斯特林公式': 'x 很大时 ln x! ≈ x ln x − x,因而 d(ln x!)/dx ≈ ln x。',
+  '质量作用定律': '反应达到平衡时,产物浓度幂之积与反应物浓度幂之积的比为常数 K;并有 ΔG = −RT ln K。',
+  '迁移能': '空位(或间隙原子)跳到相邻位置必须越过的能垒。',
+  '迁移率': 'μ = V/ε,单位电场下带电粒子的漂移速度。',
+  '能斯特–爱因斯坦方程': 'σ = n z²e² D / kT,联系离子电导率与缺陷浓度、扩散系数。',
+  '过饱和点缺陷': '浓度超过该温度下热力学平衡浓度的点缺陷,可由淬火、辐照、塑性变形获得,是非平衡缺陷,加热时会逐渐消失。',
+  '淬火': '把晶体加热到高温后快速冷却,使高温下的大量空位来不及消失而保留下来。'
+};
+$('gloss').innerHTML = Object.entries(GL).map(([k, v]) => `<div><b>${k}</b>${v}</div>`).join('');
+const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.appendChild(tip);
+let tipFor = null;
+function showTip(el) { const t = el.dataset.t; tip.innerHTML = `<b>${t}</b><br>${GL[t] || ''}`; tip.hidden = false; const r = el.getBoundingClientRect(); const tw = tip.offsetWidth, th = tip.offsetHeight; let x = Math.min(window.innerWidth - tw - 12, Math.max(12, r.left)); let y = r.bottom + 6; if (y + th > window.innerHeight - 8) y = r.top - th - 6; tip.style.left = x + 'px'; tip.style.top = y + 'px'; tipFor = el; }
+document.addEventListener('mouseover', e => { const el = e.target.closest('.term'); if (el) showTip(el); });
+document.addEventListener('mouseout', e => { const el = e.target.closest('.term'); if (el && tipFor === el) { tip.hidden = true; tipFor = null; } });
+document.addEventListener('click', e => { const el = e.target.closest('.term'); if (el) { if (tipFor === el && !tip.hidden) { tip.hidden = true; tipFor = null; } else showTip(el); } else if (!e.target.closest('.tip')) { tip.hidden = true; tipFor = null; } });
+
+const T = (w, l) => `<span class="term" data-t="${w}">${l || w}</span>`;
+/* ================= 画布工具 ================= */
+let C = {};
+const VARS = ['bg','surface','surface-2','ink','muted','line','accent','atom','pos','neg','wave','c1','c2','c3','gap','grid','tick','pill','canvas','f-ui','f-num'];
+function readColors() { const cs = getComputedStyle(document.documentElement); VARS.forEach(v => C[v] = cs.getPropertyValue('--' + v).trim()); }
+const cvs = {}; let dpr = 1;
+function setup(id) { const c = $(id); cvs[id] = { c, g: c.getContext('2d'), w: 0, h: 0 }; new ResizeObserver(() => { const r = c.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); Object.assign(cvs[id], { w: r.width, h: r.height }); c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }).observe(c.parentElement); }
+['cvA', 'cvB'].forEach(setup);
+function begin(id) { const o = cvs[id]; o.g.setTransform(dpr, 0, 0, dpr, 0, 0); o.g.clearRect(0, 0, o.w, o.h); return o; }
+function arrow(g, x1, y1, x2, y2, col, lw = 2.2) {
+  const L = Math.hypot(x2 - x1, y2 - y1); if (L < 3) return;
+  const a = Math.atan2(y2 - y1, x2 - x1), hs = Math.min(9, L * .45);
+  g.strokeStyle = col; g.fillStyle = col; g.lineWidth = lw;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2 - Math.cos(a) * hs * .8, y2 - Math.sin(a) * hs * .8); g.stroke();
+  g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - Math.cos(a - .45) * hs, y2 - Math.sin(a - .45) * hs); g.lineTo(x2 - Math.cos(a + .45) * hs, y2 - Math.sin(a + .45) * hs); g.closePath(); g.fill();
+}
+function pill(g, txt, x, y, col, align = 'center', size = 12) {
+  g.font = `600 ${size}px ${C['f-ui']}`; const tw = g.measureText(txt).width + 10, h = size + 7;
+  const x0 = align === 'center' ? x - tw / 2 : align === 'right' ? x - tw : x;
+  g.fillStyle = C.pill; g.beginPath(); g.roundRect ? g.roundRect(x0, y - h / 2, tw, h, 4) : g.rect(x0, y - h / 2, tw, h); g.fill();
+  g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(txt, x0 + 5, y + .5);
+}
+function txt(g, s, x, y, col, size = 12, align = 'center', base = 'middle', weight = 500) { g.font = `${weight} ${size}px ${C['f-ui']}`; g.fillStyle = col; g.textAlign = align; g.textBaseline = base; g.fillText(s, x, y); }
+function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+// 通用坐标系
+function axes(g, W, H, o) {
+  const { x0, x1, y0, y1, L = 46, R = 14, T = 14, B = 30, xl = '', yl = '', xt = null } = o;
+  const pw = W - L - R, ph = H - T - B, X = x => L + (x - x0) / (x1 - x0) * pw, Y = y => T + ph - (y - y0) / (y1 - y0) * ph;
+  g.strokeStyle = C.grid; g.lineWidth = 1; g.font = `10.5px ${C['f-num']}`; g.fillStyle = C.muted;
+  const ys = niceStep((y1 - y0) / 5); g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let y = Math.ceil(y0 / ys) * ys; y <= y1 + 1e-9; y += ys) { g.beginPath(); g.moveTo(L, Y(y)); g.lineTo(L + pw, Y(y)); g.stroke(); g.fillText(+y.toFixed(2) + '', L - 5, Y(y)); }
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  if (xt) xt.forEach(([v, s]) => { g.beginPath(); g.moveTo(X(v), T); g.lineTo(X(v), T + ph); g.stroke(); g.fillText(s, X(v), T + ph + 5); });
+  else { const xs = niceStep((x1 - x0) / 6); for (let x = Math.ceil(x0 / xs) * xs; x <= x1 + 1e-9; x += xs) { g.beginPath(); g.moveTo(X(x), T); g.lineTo(X(x), T + ph); g.stroke(); g.fillText(+x.toFixed(2) + '', X(x), T + ph + 5); } }
+  g.strokeStyle = C.tick; g.beginPath(); g.moveTo(L, T); g.lineTo(L, T + ph); g.lineTo(L + pw, T + ph); g.stroke();
+  g.fillStyle = C.muted; g.font = `11px ${C['f-ui']}`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(yl, L + 5, T + 2);
+  g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText(xl, L + pw - 4, T + ph - 3);
+  return { X, Y, L, T, pw, ph };
+}
+function curve(g, fn, a, b, X, Y, col, lw = 2, dash = [], n = 300) { g.strokeStyle = col; g.lineWidth = lw; g.setLineDash(dash); g.beginPath(); for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n, y = fn(x); i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); } g.stroke(); g.setLineDash([]); }
+
+
+const P = { t: 0, k1: 0, cause: 0, nx2: 0.08, temp2: 1, fs: 0, play3: 1, kv: 0, eq: 0, eqStep: 3, Ev: 1.06, Tk: 1000, dSf: 1, Ei: 3.0, dstep: 5, E7: 2.2, T7: 1000, f8: 1.5, E8: 4, mv: 0, Ef9: 2.2, Em9: 0.8, imp9: -6, T9: 800, Ev10: 1.06, Em10: 0.7, rate10: 2 };
+function hexRGB(s) { if (s.startsWith('#')) { const h = s.slice(1); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); } const m = s.match(/\d+/g); return m ? m.slice(0, 3).map(Number) : [128, 128, 128]; }
+function sphere(g, x, y, r, col, alpha = 1, label, ls) { const [R, G, B] = hexRGB(col), gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r); gr.addColorStop(0, `rgba(${Math.min(255, R + 110)},${Math.min(255, G + 110)},${Math.min(255, B + 110)},${alpha})`); gr.addColorStop(1, `rgba(${R * 0.6 | 0},${G * 0.6 | 0},${B * 0.6 | 0},${alpha})`); g.fillStyle = gr; g.beginPath(); g.arc(x, y, Math.max(1, r), 0, TAU); g.fill(); if (label) txt(g, label, x, y, '#fff', ls || Math.max(9, r * 0.7), 'center', 'middle', 700); }
+function vac(g, x, y, r, col) { g.strokeStyle = col || C.gap; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); g.setLineDash([]); }
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function grid(W, H, nx0, ny0) { const s = Math.min(W / nx0, H / ny0), nx = Math.floor(W / s), ny = Math.floor(H / s), x0 = (W - (nx - 1) * s) / 2, y0 = (H - (ny - 1) * s) / 2; return { s, nx, ny, x0, y0, X: i => x0 + i * s, Y: j => y0 + j * s, ci: Math.floor(nx / 2), cj: Math.floor(ny / 2) }; }
+const COL = { M: '#5E6072', cat: '#E8590C', an: '#2B8A3E', imp: '#E03131', sm: '#1C7ED6' };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = x => x * x * (3 - 2 * x);
+const sci = (v, d = 2) => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / Math.pow(10, e); return `${m.toFixed(d - 1)}×10^${e}`; };
+// ===== Kröger–Vink 符号 =====
+const chgS = (c, cv) => c > 0 ? (cv ? '•' : '·').repeat(c) : c < 0 ? ['', '′', '″', '‴'][-c] : '';
+const KV = (m, s, c) => `<span class="kv">${m}${s != null ? `<span class="ss"><i>${chgS(c) || '&nbsp;'}</i><i>${s || '&nbsp;'}</i></span>` : ''}</span>`;
+function kvDraw(g, m, s, c, x, y, sz, col, draw = true) {
+  g.font = `${sz}px 'Times New Roman',serif`; const w1 = g.measureText(m).width; if (draw) { g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(m, x, y); }
+  if (s == null) return w1; const sm = sz * 0.56; g.font = `${sm}px 'Times New Roman',serif`; const sup = chgS(c, true), ws = g.measureText(s).width, wu = g.measureText(sup).width;
+  if (draw) { g.fillText(s, x + w1 + 1, y + sz * 0.32); g.font = `700 ${sm}px 'Times New Roman',serif`; g.fillText(sup, x + w1 + 1, y - sz * 0.36); }
+  return w1 + 2 + Math.max(ws, wu);
+}
+// items: [coef, main, sub, chg] 或 字符串(运算符)
+function eqDraw(g, items, cx, y, sz, col, draw = true) {
+  const parts = []; let w = 0; const gap = sz * 0.3;
+  items.forEach(it => { if (typeof it === 'string') { g.font = `${sz}px 'Times New Roman',serif`; const ww = g.measureText(it).width; parts.push([it, ww]); w += ww + gap; } else { const [n, m, s, c] = it, pre = n > 1 ? String(n) : ''; g.font = `${sz}px 'Times New Roman',serif`; const wp = g.measureText(pre).width, wk = kvDraw(g, m, s, c, 0, 0, sz, col, false); parts.push([it, wp + wk, pre, wp]); w += wp + wk + gap; } });
+  if (!draw) return w; let x = cx - w / 2;
+  parts.forEach(p => { if (typeof p[0] === 'string') { g.font = `${sz}px 'Times New Roman',serif`; g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(p[0], x, y); x += p[1] + gap; } else { const [n, m, s, c] = p[0]; g.font = `${sz}px 'Times New Roman',serif`; g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(p[2], x, y); kvDraw(g, m, s, c, x + p[3], y, sz, col); x += p[1] + gap; } });
+  return w;
+}
+const eqHTML = items => items.map(it => typeof it === 'string' ? ` ${it} ` : (it[0] > 1 ? it[0] : '') + KV(it[1], it[2], it[3])).join('');
+const STEPS = [];
+
+// ① 几何分类
+const D1 = [['全部', null], ['空位', 'v'], ['双空位', 'vv'], ['自间隙原子', 'si'], ['间隙杂质原子', 'ii'], ['置换杂质(大)', 'sb'], ['置换杂质(小)', 'ss']];
+STEPS.push({
+  tab: ['① 缺陷的分类', '点 · 线 · 面 · 体'],
+  aT: '二维金属晶体中的几种点缺陷(图 3-1、图 3.1)', aS: '周围原子的位移已放大:空位附近向内收缩,间隙原子与大杂质附近向外推开',
+  bT: '按几何形态分为四类', bS: '缺陷在几个方向上“长”',
+  ctl: [['k1', '突出显示', 0, 6, 1, v => D1[v][0]]],
+  lesson: () => `<h3>① ${T('晶体结构缺陷')}的分类</h3>
+<p>理想晶体只在 0 K 才可能存在。实际晶体中原子总会或多或少偏离严格的周期排列,缺陷对强度、塑性、扩散、相变、导电、光学性质都有重大影响——正是缺陷让材料表现出各种性质,让高温动力学过程得以进行。</p>
+<div class="chain"><div><b>按几何形态</b>(便于建立大小、方位的概念):${T('点缺陷')}(零维)、${T('线缺陷')}(一维,位错)、${T('面缺陷')}(二维)、${T('体缺陷')}(三维)。徐恒钧书只分前三类,张联盟书多一个体缺陷。</div>
+<div><b>按产生原因</b>(便于了解形成过程、控制和利用):热缺陷、杂质缺陷、非化学计量缺陷、电荷缺陷、辐照缺陷(下一步逐一演示)。</div></div>
+<p>点缺陷除了${T('空位')}、${T('间隙原子')}、${T('置换原子')}外,还包括由它们组成的、三维尺寸都很小的复杂缺陷,如空位对(双空位)、空位片。空位和间隙原子都使周围原子失去平衡、点阵发生弹性畸变,形成应力场,使晶体内能升高——这部分能量叫点缺陷形成能。<b>空位引起的畸变小于间隙原子,所以空位形成能也小于间隙原子形成能。</b></p>`,
+  drawA(o) {
+    const g = o.g, W = o.w, H = o.h, G = grid(W, H, 17, 7.2), s = G.s, R = s * 0.4, sel = D1[P.k1][1];
+    const defs = [{ k: 'v', i: G.ci - 6, j: 2, sg: -1 }, { k: 'vv', i: G.ci - 2, j: 4, sg: -1, i2: G.ci - 1 }, { k: 'si', i: G.ci + 1.5, j: 1.5, sg: 1.6 }, { k: 'ii', i: G.ci - 4.5, j: 5.5, sg: 0.5 }, { k: 'sb', i: G.ci + 5, j: 4, sg: 1 }, { k: 'ss', i: G.ci + 3, j: 2, sg: -0.8 }].filter(d => d.j < G.ny);
+    const isVac = (i, j) => defs.some(d => (d.k === 'v' || d.k === 'vv') && d.j === j && (d.i === i || d.i2 === i));
+    const sub = (i, j) => defs.find(d => (d.k === 'sb' || d.k === 'ss') && d.i === i && d.j === j);
+    const disp = (x, y) => { let dx = 0, dy = 0; defs.forEach(d => { const cx = G.X(d.k === 'vv' ? d.i + 0.5 : d.i), cy = G.Y(d.j), ex = x - cx, ey = y - cy, r = Math.hypot(ex, ey); if (r < 1) return; const u = d.sg * s * 0.09 * Math.pow(s / r, 2) * (d.k === 'vv' ? 1.6 : 1); dx += ex / r * u; dy += ey / r * u; }); return [dx, dy]; };
+    const fade = k => !sel || sel === k ? 1 : 0.25;
+    for (let i = 0; i < G.nx; i++) for (let j = 0; j < G.ny; j++) { if (isVac(i, j)) continue; const x = G.X(i), y = G.Y(j), [dx, dy] = disp(x, y), sb = sub(i, j); if (sb) continue; sphere(g, x + dx, y + dy, R, COL.M, sel ? 0.45 : 0.8); }
+    defs.forEach(d => { const a = fade(d.k), x = G.X(d.i), y = G.Y(d.j); g.globalAlpha = a;
+      if (d.k === 'v') vac(g, x, y, R); else if (d.k === 'vv') { vac(g, x, y, R); vac(g, G.X(d.i2), y, R); }
+      else if (d.k === 'si') sphere(g, x, y, R * 0.95, '#495057', 1); else if (d.k === 'ii') sphere(g, x, y, R * 0.45, COL.imp, 1); else if (d.k === 'sb') sphere(g, x, y, R * 1.25, COL.sm, 1); else sphere(g, x, y, R * 0.7, COL.cat, 1);
+      g.globalAlpha = 1; if (!sel || sel === d.k) pill(g, D1.find(q => q[1] === d.k)[0], d.k === 'vv' ? x + s / 2 : x, y - s * 0.62, C.ink, 'center', 12); });
+  },
+  drawB(o) {
+    const g = o.g, W = o.w, H = o.h, rows = [['点缺陷', '0 维', '空位、间隙原子、杂质原子、色心'], ['线缺陷', '1 维', '位错(刃、螺、混合)'], ['面缺陷', '2 维', '表面、晶界、相界、层错'], ['体缺陷', '3 维', '第二相粒子团、空位团']];
+    const rh = H / 4;
+    rows.forEach(([n, d, e], i) => { const y = rh * (i + 0.5), cx = rh * 0.6; g.strokeStyle = C.accent; g.fillStyle = C.accent; g.lineWidth = 3;
+      if (i === 0) { g.beginPath(); g.arc(cx, y, 5, 0, TAU); g.fill(); }
+      else if (i === 1) { g.beginPath(); g.moveTo(cx - rh * 0.4, y + 8); g.lineTo(cx + rh * 0.4, y - 8); g.stroke(); }
+      else if (i === 2) { g.globalAlpha = .35; g.beginPath(); g.moveTo(cx - rh * .4, y + rh * .2); g.lineTo(cx, y + rh * .3); g.lineTo(cx + rh * .4, y - rh * .2); g.lineTo(cx, y - rh * .3); g.closePath(); g.fill(); g.globalAlpha = 1; g.stroke(); }
+      else { g.globalAlpha = .4; g.beginPath(); g.ellipse(cx, y, rh * .32, rh * .26, .4, 0, TAU); g.fill(); g.globalAlpha = 1; g.stroke(); }
+      txt(g, `${n}(${d})`, rh * 1.3, y - 9, C.ink, 14.5, 'left', 'middle', 700); txt(g, e, rh * 1.3, y + 11, C.muted, 12.5, 'left', 'middle'); });
+  }
+});
+
+// ② 按产生原因
+const CAUSE = ['热缺陷(本征缺陷)', '杂质缺陷(组成缺陷)', '非化学计量缺陷', '电荷缺陷', '辐照缺陷'];
+STEPS.push({
+  tab: ['② 按产生原因分类', '热 · 杂质 · 非化学计量 · 电荷 · 辐照'],
+  aT: '五种成因的缺陷', aS: '用滑块切换;画面持续播放',
+  bT: '浓度由什么决定', bS: '',
+  ctl: [['cause', '成因', 0, 4, 1, v => CAUSE[v]], ['temp2', '温度(相对)', 0.3, 2, 0.01, v => v.toFixed(2)], ['nx2', '氧分压(非化学计量用,相对)', 0, 0.2, 0.005, v => v.toFixed(3)]],
+  lesson: () => [
+    `<h3>② ${T('热缺陷')}(本征缺陷)</h3><p>0 K 以上,质点在平衡位置附近振动,但振动不是单纯的谐振动,一处的振动和周围的振动相互关联,使质点能量有涨落(${T('能量起伏')})。按玻耳兹曼分布,总有一部分质点能量高于平均值;当能量大到一定程度,质点脱离正常格点,进入晶格其他位置,失去多余动能后就被束缚在那里,形成热缺陷。缺陷的产生和复合始终处于<b>动态平衡</b>。</p><p>热缺陷包括${T('弗伦克尔缺陷')}和${T('肖特基缺陷')}(第 ③ 步)。<b>温度升高,热缺陷浓度增加</b>(拖动温度看右图)。</p>`,
+    `<h3>② ${T('杂质缺陷')}(组成缺陷)</h3><p>由外加杂质引入。特征:若杂质含量在固溶体的溶解度范围内,<b>杂质缺陷的浓度与温度无关</b>,只取决于加入了多少。半导体就是利用掺杂效应制得的。</p><p>例:1960 年第一台红宝石激光器——在白宝石 α-Al₂O₃ 中掺入 Cr₂O₃,Cr³⁺ 取代 Al³⁺ 形成缺陷,成为发光中心(激活中心)。微量杂质缺陷会极大地改变基质晶体的物理性质。</p>`,
+    `<h3>② ${T('非化学计量缺陷')}</h3><p>组成偏离定比定律而形成的缺陷,由基质晶体与介质中的某些组分发生交换而产生,如 Fe₁₋ₓO、Zn₁₊ₓO。特点:<b>化学组成随周围气氛的性质及其分压大小而变化</b>。这类化合物也是一种半导体材料。</p><p>左图:氧分压升高,更多 Fe²⁺ 被氧化成 Fe³⁺(深红),为保持电中性,每 2 个 Fe³⁺ 对应 1 个铁空位,组成变为 Fe₁₋ₓO。</p>`,
+    `<h3>② ${T('电荷缺陷')}</h3><p>质点排列的周期性未受破坏,但因电子或空穴的产生,使周期性势场畸变而产生的缺陷。非金属晶体接近 0 K 时价带全满、导带全空;若价带中的电子获得足够能量跃过禁带进入导带,导带中的电子和价带中的空穴就使势场畸变,形成电荷缺陷。温度越高,被激发的电子越多。</p>`,
+    `<h3>② ${T('辐照缺陷')}</h3><p>材料在辐照下产生的结构不完整性,如${T('色心')}、位错环等。不同材料损伤效应不同:</p><div class="chain"><div>(1)<b>金属</b>:中子等高能粒子把原子从格点撞出,产生间隙原子和空位(左图的级联碰撞),使导电性降低、由韧变硬变脆;退火可消除辐照损伤。</div><div>(2)<b>非金属晶体</b>:电子激发态能局域化且保持很久,电离辐照就能产生大量点缺陷。如 X 射线辐照 NaCl,Cl⁻ 失去两个电子成为 Cl⁺,在周围离子排斥下脱离格点,形成一个空位和一个间隙离子;力学性质影响不大,但导热和光学性能变坏。</div><div>(3)<b>高分子</b>:低能辐照也能使链断裂、聚合度降低,强度降低。</div></div>`][P.cause],
+  drawA(o) {
+    const g = o.g, W = o.w, H = o.h, t = P.t, c = P.cause;
+    if (c === 0 || c === 1 || c === 2) {
+      const G = grid(W, H, 18, 7), s = G.s, R = s * 0.36, rr = rng(3), amp = c === 0 ? 0.03 * s * P.temp2 * 2 : 0.015 * s;
+      const nEx = c === 0 ? Math.round(6 * Math.exp(-2.2 / P.temp2) / Math.exp(-2.2) * 0.35) : 0; const ex = []; const r3 = rng(9); for (let k = 0; k < Math.min(nEx, 14); k++) ex.push([1 + Math.floor(r3() * (G.nx - 2)), Math.floor(r3() * (G.ny - 1))]);
+      const r2 = rng(21);
+      for (let i = 0; i < G.nx; i++) for (let j = 0; j < G.ny; j++) { const x = G.X(i), y = G.Y(j), ph = rr() * TAU, jx = Math.sin(t * 9 + ph) * amp, jy = Math.cos(t * 7.3 + ph * 1.7) * amp;
+        if (c === 0) { const e = ex.find(q => q[0] === i && q[1] === j); if (e) { vac(g, x, y, R); const k = (t * 0.4 + i * 0.13) % 1, hop = ease(clamp(k * 3, 0, 1)); sphere(g, x + s * 0.5 * hop, y + s * 0.5 * hop, R * 0.9, COL.imp, 1); continue; } sphere(g, x + jx, y + jy, R, COL.M, 0.8); }
+        else if (c === 1) { if ((i + j) % 2) sphere(g, x + jx, y + jy, R * 1.1, COL.an, 0.55); else { const cr = r2() < 0.1; if (cr) { const gl = 0.5 + 0.5 * Math.sin(t * 5 + i); g.fillStyle = `rgba(255,60,60,${0.25 * gl})`; g.beginPath(); g.arc(x, y, R * 2, 0, TAU); g.fill(); } sphere(g, x + jx, y + jy, R * 0.75, cr ? COL.imp : '#868E96', 1, cr ? 'Cr' : ''); } }
+        else { if ((i + j) % 2) sphere(g, x, y, R * 1.1, COL.an, 0.55); else { const u = r2(); if (u < P.nx2) vac(g, x, y, R * 0.8); else if (u < 3 * P.nx2) sphere(g, x, y, R * 0.7, '#A61E4D', 1, '3+'); else sphere(g, x, y, R * 0.8, COL.cat, 1); } } }
+      txt(g, ['原子在平衡位置附近振动(振幅随温度增大);偶尔能量足够大的原子跳出,留下空位(红 = 跳出的原子)', 'Al₂O₃ 中少量 Cr³⁺(红)取代 Al³⁺:浓度取决于掺入量,与温度无关', `Fe₁₋ₓO:橙 = Fe²⁺,深红 = Fe³⁺,虚线 = 铁空位,绿 = O²⁻`][c], 10, 6, C.ink, 13, 'left', 'top', 700);
+    } else if (c === 3) {
+      const L = W * 0.08, Rr = W * 0.62, vb = H * 0.62, cb = H * 0.3; g.fillStyle = C.accent; g.globalAlpha = .18; g.fillRect(L, vb, Rr - L, H * 0.3); g.fillStyle = C.c2; g.fillRect(L, cb - H * 0.22, Rr - L, H * 0.22); g.globalAlpha = 1;
+      txt(g, '导带(空)', Rr + 8, cb - H * 0.11, C.c2, 14, 'left', 'middle', 700); txt(g, '价带(满)', Rr + 8, vb + H * 0.15, C.accent, 14, 'left', 'middle', 700); txt(g, '禁带 E_g', Rr + 8, (vb + cb) / 2, C.muted, 14, 'left', 'middle', 700);
+      const n = 40, ne = Math.round(n * Math.min(0.5, 0.5 * Math.exp(-3 / P.temp2) / Math.exp(-3 / 2))), r = rng(5);
+      for (let k = 0; k < n; k++) { const x = L + (k + 0.5) * (Rr - L) / n, y = vb + H * 0.1 + (k % 3) * H * 0.06; const exc = k % Math.max(1, Math.floor(n / Math.max(ne, 1))) === 0 && ne > 0 && k / Math.floor(n / Math.max(ne, 1)) < ne; const ph = (t * 0.5 + r()) % 1;
+        if (exc) { vac(g, x, y, 4, C.accent); txt(g, '+', x, y, C.accent, 10, 'center', 'middle', 700); const yy = cb - H * 0.08 + Math.sin(t * 3 + k) * H * 0.04; g.fillStyle = C.c2; g.beginPath(); g.arc(x + Math.sin(t + k) * 6, yy, 4, 0, TAU); g.fill(); if (ph < 0.15) arrow(g, x, y - 6, x, yy + 8, C.gap, 1.5); }
+        else { g.fillStyle = C.accent; g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill(); } }
+      txt(g, `被激发的电子:${ne} 个(导带中的电子 e′ 与价带中的空穴 h· 成对出现)`, 10, 6, C.ink, 13, 'left', 'top', 700);
+    } else {
+      const G = grid(W, H, 22, 8), s = G.s, R = s * 0.34, ph = (t * 0.25) % 1, r = rng(17);
+      const hits = []; for (let k = 0; k < 7; k++) hits.push([G.ci - 3 + Math.floor(r() * 8), 1 + Math.floor(r() * (G.ny - 2)), r() * TAU]);
+      const done = k => ph > 0.25 + k * 0.08;
+      for (let i = 0; i < G.nx; i++) for (let j = 0; j < G.ny; j++) { const h = hits.findIndex(q => q[0] === i && q[1] === j); const x = G.X(i), y = G.Y(j); if (h >= 0 && done(h)) { vac(g, x, y, R); const a = hits[h][2], d = s * (0.5 + 0.2 * h % 1); sphere(g, x + Math.cos(a) * d * 0.7, y + Math.sin(a) * d * 0.7, R * 0.85, COL.imp, 1); } else sphere(g, x, y, R, COL.M, 0.75); }
+      const nx = W * (-0.1 + ph * 1.4), ny = H * 0.5 + Math.sin(ph * 9) * H * 0.1; if (ph < 0.75) { g.fillStyle = '#FCC419'; g.shadowColor = '#FCC419'; g.shadowBlur = 12; g.beginPath(); g.arc(nx, ny, 6, 0, TAU); g.fill(); g.shadowBlur = 0; txt(g, '高能中子', nx, ny - 12, C.ink, 12, 'center', 'bottom', 700); }
+      txt(g, '中子撞出原子 → 被撞原子再撞其他原子(级联):留下空位(虚线)与间隙原子(红)', 10, 6, C.ink, 13, 'left', 'top', 700);
+    }
+  },
+  drawB(o) {
+    const g = o.g, W = o.w, H = o.h, c = P.cause;
+    if (c === 0 || c === 3) { const E = c === 0 ? 2 : 3, ax = axes(g, W, H, { x0: 0.3, x1: 2, y0: 0, y1: 1, xl: '温度(相对)', yl: '缺陷浓度(相对)' }), f = x => Math.exp(-E / x) / Math.exp(-E / 2); curve(g, f, 0.3, 2, ax.X, ax.Y, C.accent, 2.4); g.fillStyle = C.gap; g.beginPath(); g.arc(ax.X(P.temp2), ax.Y(f(P.temp2)), 6, 0, TAU); g.fill(); txt(g, c === 0 ? 'n/N ∝ exp(−E/kT):随 T 指数增大' : 'n ∝ exp(−E_g/2kT)', ax.L + 8, ax.T + 8, C.ink, 13, 'left', 'top', 700); }
+    else if (c === 1) { const ax = axes(g, W, H, { x0: 0.3, x1: 2, y0: 0, y1: 1, xl: '温度(相对)', yl: '杂质缺陷浓度' }); curve(g, () => 0.55, 0.3, 2, ax.X, ax.Y, C.accent, 2.4); curve(g, x => 0.55 * Math.exp(-2 / x) / Math.exp(-1), 0.3, 2, ax.X, ax.Y, C.muted, 1.5, [5, 4]); txt(g, '杂质缺陷:水平线(只取决于掺入量)', ax.L + 8, ax.T + 8, C.accent, 13, 'left', 'top', 700); txt(g, '虚线:热缺陷(对比)', ax.L + 8, ax.T + 28, C.muted, 12, 'left', 'top'); }
+    else if (c === 2) { const ax = axes(g, W, H, { x0: 0, x1: 0.2, y0: 0, y1: 0.12, xl: '氧分压(相对)', yl: 'x(Fe₁₋ₓO)' }), f = p => 0.12 * Math.pow(p / 0.2, 1 / 6); curve(g, f, 0.0005, 0.2, ax.X, ax.Y, C.accent, 2.4); g.fillStyle = C.gap; g.beginPath(); g.arc(ax.X(P.nx2), ax.Y(f(P.nx2)), 6, 0, TAU); g.fill(); txt(g, '组成随气氛分压变化(示意)', ax.L + 8, ax.T + 8, C.ink, 13, 'left', 'top', 700); }
+    else { const rows = [['金属', '撞出原子 → 空位 + 间隙', '导电性↓,变硬变脆;退火消除'], ['非金属晶体', '电离 → 大量点缺陷、色心', '导热、光学性能变坏'], ['高分子', '链断裂、聚合度降低', '强度降低']]; rows.forEach((r, i) => { const y = H * (0.18 + i * 0.3); txt(g, r[0], 10, y, C.accent, 15, 'left', 'middle', 700); txt(g, r[1], 10, y + 20, C.ink, 12.5, 'left', 'middle'); txt(g, r[2], 10, y + 38, C.muted, 12.5, 'left', 'middle'); }); }
+  }
+});
+
+// ③ 弗伦克尔与肖特基
+const FS = ['弗伦克尔缺陷(AgBr)', '肖特基缺陷(离子晶体 MgO / NaCl)', '肖特基缺陷(单质金属)'];
+STEPS.push({
+  tab: ['③ 弗伦克尔与肖特基缺陷', '成对的空位与间隙'],
+  aT: '热缺陷的两种形成方式(图 3.2)', aS: '橙 = 正离子,绿 = 负离子;虚线圈 = 空位。动画循环播放',
+  bT: '两种热缺陷的比较', bS: '',
+  ctl: [['fs', '类型', 0, 2, 1, v => FS[v]]],
+  btn: [['重新播放', () => { P._t3 = P.t; }]],
+  lesson: () => `<h3>③ 热缺陷:${T('弗伦克尔缺陷')}与${T('肖特基缺陷')}</h3>
+<p>能量足够大的原子离开平衡位置后,根据它的去向,空位分为两种:</p>
+<div class="chain"><div><b>弗伦克尔缺陷</b>:离位原子迁移到晶体点阵的间隙中,形成等量的空位和间隙原子——<b>空位与间隙质点成对出现</b>。例 AgBr:${eqHTML([[1, 'Ag', 'Ag', 0], '→', [1, 'Ag', 'i', 1], '+', [1, 'V', 'Ag', -1]])}</div>
+<div><b>肖特基缺陷</b>:离位原子迁移到外表面或内界面(晶界等),在表面形成新的一层,同时在晶体内部留下空位。离子晶体要保持电中性,所以<b>正负离子空位成比例出现</b>。例 MgO:${eqHTML([[1, '0', null], '→', [1, 'V', 'Mg', -2], '+', [1, 'V', 'O', 2]])}(0 表示无缺陷状态)</div></div>
+<p><b>规律</b>:晶体中剩余空隙比较小(如 NaCl 型结构),容易形成肖特基缺陷;剩余空隙比较大(如萤石 CaF₂ 型),容易形成弗伦克尔缺陷。离子晶体中负离子半径往往比正离子大得多,不易成为间隙离子,所以弗伦克尔缺陷通常只是等量的正离子空位和正离子间隙(徐恒钧)。</p>`,
+  drawA(o) {
+    const g = o.g, W = o.w, H = o.h, G = grid(W, H, 16, 7.6), s = G.s, ion = P.fs < 2, Rc = s * (ion ? 0.26 : 0.4), Ra = s * 0.44, ph = clamp(((P.t - (P._t3 || 0)) * 0.3) % 1.4, 0, 1);
+    const top = 1; // 第 0 行留给新表面
+    const isCat = (i, j) => !ion || (i + j) % 2 === 0; const ci = G.ci % 2 ? G.ci - 1 : G.ci, cj = 4;
+    g.strokeStyle = C.muted; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(0, G.Y(top) - s * 0.55); g.lineTo(W, G.Y(top) - s * 0.55); g.stroke(); g.setLineDash([]); txt(g, '原来的晶体表面', 8, G.Y(top) - s * 0.6, C.muted, 12, 'left', 'bottom');
+    const movers = P.fs === 0 ? [[ci, cj]] : P.fs === 1 ? [[ci, cj], [ci + 1, cj]] : [[ci, cj]];
+    for (let i = 0; i < G.nx; i++) for (let j = top; j < G.ny; j++) { const m = movers.some(q => q[0] === i && q[1] === j), x = G.X(i), y = G.Y(j), cat = isCat(i, j); if (m) { if (ph > 0.05) vac(g, x, y, cat ? Rc * 1.3 : Ra); continue; } sphere(g, x, y, cat ? Rc : Ra, cat ? (ion ? COL.cat : COL.M) : COL.an, ion ? (cat ? 1 : 0.55) : 0.85); }
+    movers.forEach(([i, j], k) => { const cat = isCat(i, j), x0 = G.X(i), y0 = G.Y(j); let x, y;
+      if (P.fs === 0) { const e = ease(ph); x = x0 + s * 0.5 * e; y = y0 - s * 0.5 * e; }
+      else { const b0 = (G.nx - 4) - ((G.nx - 4) % 2), ti = b0 + k, tx = G.X(ti), ty = G.Y(top - 1), e = ease(ph); x = x0 + (tx - x0) * e; y = y0 + (ty - y0) * e - Math.sin(PI * e) * s * 1.2; }
+      sphere(g, x, y, cat ? Rc : Ra, cat ? (ion ? COL.cat : COL.M) : COL.an, 1); if (ph > 0.97) pill(g, P.fs === 0 ? '间隙 Ag·ᵢ' : '新表面', x, y - s * 0.55, C.ink, 'center', 11); });
+    if (ph > 0.97) movers.forEach(([i, j]) => pill(g, P.fs === 0 ? '空位 V′_Ag' : P.fs === 1 ? (isCat(i, j) ? 'V″_Mg' : 'V··_O') : '空位', G.X(i), G.Y(j) + s * 0.6, C.gap, 'center', 11));
+  },
+  drawB(o) {
+    const g = o.g, W = o.w, H = o.h, rows = [['', '弗伦克尔', '肖特基'], ['离位原子去向', '晶格间隙', '表面 / 晶界'], ['产生的缺陷', '空位 + 间隙(等量)', '只有空位'], ['离子晶体', '正离子空位 = 正离子间隙', '正负离子空位按化学式比例'], ['晶体体积', '基本不变', '增大(新表面)'], ['容易出现于', '剩余空隙大:CaF₂、AgBr', '剩余空隙小:NaCl、MgO']];
+    const cw = [W * 0.3, W * 0.35, W * 0.35], hi = P.fs === 0 ? 1 : 2;
+    rows.forEach((r, i) => { let x = 6; r.forEach((c, j) => { txt(g, c, j ? x + cw[j] / 2 : x, H * (0.1 + i * 0.16), i === 0 ? C.accent : j === hi ? C.ink : C.muted, i === 0 ? 14 : 12, j ? 'center' : 'left', 'middle', i === 0 || j === hi ? 700 : 400); x += cw[j]; }); });
+  }
+});
+
+// ④ Kröger–Vink 符号
+const KVL = [
+  { n: 'Na⁺ 离子空位', m: 'V', s: 'Na', c: -1, act: 0, site: 1, pos: [0, 0], note: '取走 Na⁺ 比取走 Na 原子少取一个电子,这个电子留在空位上:V′_Na = V_Na + e′' },
+  { n: 'Cl⁻ 离子空位', m: 'V', s: 'Cl', c: 1, act: 0, site: -1, pos: [1, 0], note: '取走 Cl⁻ 比取走 Cl 原子多取一个电子,空位上留下空穴:V·_Cl = V_Cl + h·' },
+  { n: 'Na⁺ 间隙离子', m: 'Na', s: 'i', c: 1, act: 1, site: 0, pos: [0.5, 0.5], note: '间隙位置原来不带电,放进 +1 价离子,有效电荷 +1' },
+  { n: 'Cl⁻ 间隙离子', m: 'Cl', s: 'i', c: -1, act: -1, site: 0, pos: [0.5, 0.5], note: '负离子半径大,实际上很难成为间隙离子' },
+  { n: 'Ca²⁺ 占据 Na⁺ 位(CaCl₂ 加入 NaCl)', m: 'Ca', s: 'Na', c: 1, act: 2, site: 1, pos: [0, 0], note: '高价正离子占低价正离子位,该位置带正电' },
+  { n: 'Ca²⁺ 占据 Zr⁴⁺ 位(CaO 加入 ZrO₂)', m: 'Ca', s: 'Zr', c: -2, act: 2, site: 4, pos: [0, 0], note: '低价正离子占高价正离子位,该位置带负电' },
+  { n: '正常格点上的 Na⁺', m: 'Na', s: 'Na', c: 0, act: 1, site: 1, pos: [0, 0], note: '有效电荷为零,可写成 Na×_Na 或省略上标' },
+  { n: 'M 原子错位到 X 位置', m: 'M', s: 'X', c: 0, act: 0, site: 0, pos: [1, 0], note: '错位原子 M_X、X_M;按中性原子处理' },
+  { n: '自由电子', m: 'e', s: '', c: -1, act: -1, site: 0, pos: null, note: '不属于某个特定离子,能在光、电、热作用下在晶体中运动' },
+  { n: '电子空穴', m: 'h', s: '', c: 1, act: 1, site: 0, pos: null, note: '同上,带一个单位正电荷' },
+  { n: '缔合中心(空位对)', m: '(V′_Na V·_Cl)', s: null, c: 0, act: 0, site: 0, pos: [0, 0], pair: true, note: '电性相反的缺陷靠得很近时在库仑力作用下缔合:V′_Na + V·_Cl = (V′_Na V·_Cl)' }
+];
+STEPS.push({
+  tab: ['④ Kröger–Vink 符号', '是什么 · 在哪里 · 带什么电'],
+  aT: '一个缺陷符号的三部分', aS: '用滑块切换不同缺陷',
+  bT: '这个缺陷在 NaCl 型晶体中的位置', bS: '橙 = Na⁺(M),绿 = Cl⁻(X)',
+  ctl: [['kv', '缺陷', 0, KVL.length - 1, 1, v => KVL[v].n]],
+  lesson: () => { const k = KVL[P.kv]; return `<h3>④ ${T('Kröger–Vink 符号')}</h3>
+<p>核心思想:在晶体中加入或取出一个质点时,<b>视为加入或取出一个中性原子</b>,避免判断键型的麻烦;对离子晶体再分别考虑加入或取出电子。以 MX 型化合物为例:</p>
+<div class="chain"><div><b>空位</b> V_M、V_X;<b>间隙原子</b> M_i、X_i;<b>错位原子</b> M_X、X_M(也可表示置换杂质,如 Ca_Na);<b>自由电子</b> e′、<b>空穴</b> h·。</div>
+<div><b>带电缺陷</b>:右上角“·”表示一个单位正的${T('有效电荷')},“′”表示一个单位负电荷,“×”或不写表示零。有效电荷 = 该位置的实际电荷 − 理想晶体中该位置原有的电荷。</div>
+<div><b>${T('缔合中心')}</b>:写在圆括号内,如 ${KV('(V', 'Na', -1)}${KV('V', 'Cl', 1)})。</div></div>
+<p><b>当前</b>:${k.pair ? '(V′_Na V·_Cl)' : KV(k.m, k.s, k.c)} —— ${k.n}。${k.pair ? '' : `有效电荷 = (${k.act > 0 ? '+' : ''}${k.act}) − (${k.site > 0 ? '+' : ''}${k.site}) = ${k.c > 0 ? '+' : ''}${k.c}。`}${k.note}</p>
+<p style="color:var(--muted)">除 Kröger–Vink 符号外还有桑德西布利、瓦格那、肖特基符号等,不再详述。</p>`; },
+  drawA(o) {
+    const g = o.g, W = o.w, H = o.h, k = KVL[P.kv], sz = Math.min(H * 0.4, W * 0.11), cx = W * 0.22, cy = H * 0.56;
+    if (k.pair) { eqDraw(g, ['(', [1, 'V', 'Na', -1], [1, 'V', 'Cl', 1], ')'], W / 2, cy, sz * 0.6, C.ink); txt(g, '圆括号 = 这几个缺陷缔合在一起,整体有效电荷 = (−1) + (+1) = 0', W / 2, H * 0.85, C.muted, 14, 'center', 'middle', 700); return; }
+    const fs = clamp(W / 46, 10.5, 14);
+    g.font = `${sz}px 'Times New Roman',serif`; const w1 = g.measureText(k.m).width; kvDraw(g, k.m, k.s, k.c, cx - w1 / 2, cy, sz, C.ink);
+    const xs = cx + w1 / 2 + sz * 0.25, xl = xs + Math.min(110, W * 0.1);
+    arrow(g, cx - w1 / 2 - 6, cy - sz * 0.95, cx - w1 / 4, cy - sz * 0.5, C.accent); txt(g, '主符号:是什么(' + (k.m === 'V' ? 'V = 空位' : k.m === 'e' ? 'e = 电子' : k.m === 'h' ? 'h = 空穴' : k.m + ' 原子/离子') + ')', Math.max(6, cx - w1 / 2 - 60), cy - sz * 0.95 - 4, C.accent, fs, 'left', 'bottom', 700);
+    arrow(g, xl, cy - sz * 0.42, xs + 6, cy - sz * 0.36, C.gap); txt(g, '上标:有效电荷 ' + (k.c > 0 ? '+' + k.c : k.c), xl + 6, cy - sz * 0.42, C.gap, fs, 'left', 'middle', 700); txt(g, `= 实际 ${k.act > 0 ? '+' : ''}${k.act} − 原有 ${k.site > 0 ? '+' : ''}${k.site}`, xl + 6, cy - sz * 0.42 + fs * 1.4, C.muted, fs, 'left', 'middle');
+    arrow(g, xl, cy + sz * 0.45, xs + 6, cy + sz * 0.33, C.c2); txt(g, '下标:在哪个位置', xl + 6, cy + sz * 0.45, C.c2, fs, 'left', 'middle', 700); txt(g, k.s === 'i' ? 'i = 间隙' : k.s ? `${k.s} 的格点` : '不属于特定位置', xl + 6, cy + sz * 0.45 + fs * 1.4, C.muted, fs, 'left', 'middle');
+  },
+  drawB(o) {
+    const g = o.g, W = o.w, H = o.h, G = grid(W, H, 7, 6), s = G.s, k = KVL[P.kv], ci = G.ci % 2 ? G.ci - 1 : G.ci, cj = G.cj % 2 ? G.cj - 1 : G.cj;
+    const pos = k.pos ? [ci + k.pos[0], cj + k.pos[1]] : null, zr = P.kv === 5;
+    for (let i = 0; i < G.nx; i++) for (let j = 0; j < G.ny; j++) { const x = G.X(i), y = G.Y(j), cat = (i + j) % 2 === 0, here = pos && pos[0] === i && pos[1] === j, here2 = k.pair && i === ci + 1 && j === cj;
+      if (here && k.m === 'V' || here2 || (here && k.pair)) { vac(g, x, y, s * 0.36); txt(g, (here2 || (k.pair && !cat)) ? '·' : '′', x + s * 0.3, y - s * 0.3, C.gap, 18, 'center', 'middle', 700); continue; }
+      if (here) { sphere(g, x, y, s * 0.3, k.m === 'M' ? COL.cat : COL.imp, 1, k.m, 11); continue; }
+      sphere(g, x, y, cat ? s * 0.24 : s * 0.4, cat ? COL.cat : COL.an, cat ? 0.9 : 0.5, zr && cat ? 'Zr' : ''); }
+    if (pos && k.s === 'i') { const x = G.X(ci + 0.5), y = G.Y(cj + 0.5); sphere(g, x, y, s * (k.m === 'Cl' ? 0.38 : 0.22), k.m === 'Cl' ? COL.an : COL.cat, 1); g.strokeStyle = C.gap; g.lineWidth = 2; g.beginPath(); g.arc(x, y, s * 0.46, 0, TAU); g.stroke(); }
+    if (!pos) { for (let q = 0; q < 6; q++) { const x = W * 0.5 + Math.cos(P.t * 1.3 + q) * W * 0.3 * Math.sin(q * 1.7 + P.t * 0.4), y = H * 0.5 + Math.sin(P.t * 0.9 + q * 2) * H * 0.3; g.fillStyle = k.m === 'e' ? C.c2 : C.accent; g.globalAlpha = 0.25; g.beginPath(); g.arc(x, y, 10, 0, TAU); g.fill(); g.globalAlpha = 1; } txt(g, k.m === 'e' ? '自由电子在晶体中游走' : '空穴在晶体中游走', W / 2, 12, C.ink, 13, 'center', 'top', 700); }
+    if (zr) txt(g, '(此例基质为 ZrO₂,正离子位为 Zr⁴⁺)', W / 2, H - 8, C.muted, 12, 'center', 'bottom');
+  }
+});
+
+// ⑤ 缺陷反应方程
+const EQ = [
+  { n: 'NaF 加入 YF₃(以正离子为基准)', host: ['Y', 'F', 1, 3], el: { Na: 1, F: 1 }, L: [[1, 'NaF', null]], R: [[1, 'Na', 'Y', -2], [1, 'F', 'F', 0], [2, 'V', 'F', 1]], steps: ['Na⁺ 占据 Y³⁺ 位置,少 2 价:Na″_Y;引入的 1 个 F⁻ 占 F⁻ 位:F_F', '位置关系:YF₃ 中 Y 位 : F 位 = 1 : 3。占了 1 个 Y 位,就要有 3 个 F 位,但只有 1 个 F⁻ ⇒ 2 个 F 位空着:2V·_F', '电荷:−2 + 0 + 2 × (+1) = 0 ✓'] },
+  { n: 'NaF 加入 YF₃(以负离子为基准)', host: ['Y', 'F', 1, 3], el: { Na: 3, F: 3 }, L: [[3, 'NaF', null]], R: [[1, 'Na', 'Y', -2], [2, 'Na', 'i', 1], [3, 'F', 'F', 0]], steps: ['设 3 个 F⁻ 都进入 F⁻ 位置,同时引入 3 个 Na⁺', '位置关系:3 个 F 位只对应 1 个 Y 位 ⇒ 只有 1 个 Na⁺ 占 Y 位,其余 2 个进入间隙:2Na·_i', '电荷:−2 + 2 × (+1) = 0 ✓'] },
+  { n: 'CaCl₂ 加入 KCl(以正离子为基准)', host: ['K', 'Cl', 1, 1], el: { Ca: 1, Cl: 2 }, L: [[1, 'CaCl₂', null]], R: [[1, 'Ca', 'K', 1], [1, 'Cl', 'Cl', 0], [1, 'Cl', 'i', -1]], steps: ['Ca²⁺ 占 K⁺ 位,多 1 价:Ca·_K', '位置关系:1 个 K 位对应 1 个 Cl 位 ⇒ 第二个 Cl⁻ 只能进入间隙:Cl′_i', '电荷:+1 + 0 − 1 = 0 ✓'] },
+  { n: 'CaCl₂ 加入 KCl(以负离子为基准)', host: ['K', 'Cl', 1, 1], el: { Ca: 1, Cl: 2 }, L: [[1, 'CaCl₂', null]], R: [[1, 'Ca', 'K', 1], [1, 'V', 'K', -1], [2, 'Cl', 'Cl', 0]], steps: ['2 个 Cl⁻ 占 2 个 Cl 位', '位置关系:2 个 Cl 位对应 2 个 K 位,Ca²⁺ 只占 1 个 ⇒ 另一个 K 位空着:V′_K', '电荷:+1 − 1 = 0 ✓(这与后面的空位型固溶体对应)'] },
+  { n: '错误示范:CaCl₂ 加入 KCl', host: ['K', 'Cl', 1, 1], el: { Ca: 1, Cl: 2 }, L: [[1, 'CaCl₂', null]], R: [[1, 'Ca', 'K', 1], [2, 'Cl', 'Cl', 0]], steps: ['只写了 Ca·_K 和 2Cl_Cl', '位置关系:K 位 1 个,Cl 位 2 个,1:2 ≠ 1:1 ✗', '电荷:左边 0,右边 +1 ✗——这个方程不成立'] },
+  { n: 'MgO 形成肖特基缺陷', host: ['Mg', 'O', 1, 1], el: {}, L: [[1, '0', null]], R: [[1, 'V', 'Mg', -2], [1, 'V', 'O', 2]], steps: ['表面的 Mg²⁺、O²⁻ 迁到新表面,内部留下空位:Mg_Mg(表面) + O_O(表面) → Mg_Mg(新表面) + O_O(新表面) + V″_Mg + V··_O', '表面与新表面无本质区别,两边消去,用 0 表示无缺陷状态。位置:各新增 1 个 ✓', '电荷:−2 + 2 = 0 ✓'] },
+  { n: 'CaF₂ 形成肖特基缺陷', host: ['Ca', 'F', 1, 2], el: {}, L: [[1, '0', null]], R: [[1, 'V', 'Ca', -2], [2, 'V', 'F', 1]], steps: ['内部留下 Ca²⁺ 空位和 F⁻ 空位', '位置:Ca 位 : F 位 = 1 : 2 ✓', '电荷:−2 + 2 × (+1) = 0 ✓'] },
+  { n: 'AgBr 形成弗伦克尔缺陷', host: ['Ag', 'Br', 1, 1], el: { Ag: 1 }, L: [[1, 'Ag', 'Ag', 0]], R: [[1, 'Ag', 'i', 1], [1, 'V', 'Ag', -1]], steps: ['半径小的 Ag⁺ 进入间隙,在其格点上留下空位', '位置:Ag 位左边 1 个、右边 1 个(空位也占格点),间隙不占格点 ✓', '电荷:+1 − 1 = 0 ✓'] }
+];
+const HN = { Y: 'YF₃', K: 'KCl', Mg: 'MgO', Ca: 'CaF₂', Ag: 'AgBr' };
+function eqCheck(e) { const sites = {}, el = {}; let q = 0; const add = (arr, sg) => arr.forEach(([n, m, s, c]) => { if (s == null) return; q += sg * n * (c || 0); if (s !== 'i' && s !== '') sites[s] = (sites[s] || 0) + sg * n; if (sg > 0 && m !== 'V' && m !== 'e' && m !== 'h') el[m] = (el[m] || 0) + n; }); add(e.L, -1); add(e.R, 1);
+  e.L.forEach(([n, m, s]) => { if (s != null && m !== 'V') el[m] = (el[m] || 0) - n; }); const elL = Object.assign({}, e.el); e.L.forEach(([n, m, s]) => { if (s != null && m !== 'V') elL[m] = (elL[m] || 0) - n; });
+  const [hc, ha, a, b] = e.host, dc = sites[hc] || 0, da = sites[ha] || 0; const keys = new Set([...Object.keys(el), ...Object.keys(elL)]); let mass = true; keys.forEach(k => { if ((el[k] || 0) !== (elL[k] || 0)) mass = false; });
+  return { pos: dc * b === da * a, dc, da, q, mass }; }
+STEPS.push({
+  tab: ['⑤ 缺陷反应方程', '位置 · 质量 · 电中性'],
+  aT: '方程与三条原则的自动检查', aS: '用“推导步骤”逐步展开,三盏灯依次亮起',
+  bT: '方程右边各缺陷占据的位置', bS: '方框 = 占一个格点;虚线框 = 空位;Δ = 右边比左边多占的格点数',
+  ctl: [['eq', '例子', 0, EQ.length - 1, 1, v => EQ[v].n], ['eqStep', '推导步骤', 0, 3, 1, v => '第 ' + (v + 1) + ' 步']],
+  lesson: () => { const e = EQ[P.eq]; return `<h3>⑤ ${T('缺陷反应方程')}</h3>
+<p>把缺陷看作化学物质,杂质缺陷的一般式为:杂质 —(基质)→ 产生的各种缺陷。书写时遵循三条原则:</p>
+<div class="chain"><div>(1)<b>${T('位置关系')}</b>:MₐXᵦ 中正负离子格点数之比始终为 a:b。注意:① 保持的是<b>格点数</b>之比,不是原子数之比(TiO₂₋ₓ 中原子数比为 1:(2−x),但格点比仍为 1:2);② V_M、V_X、M_M、X_X、M_X、X_M 位于正常格点上,影响格点数,而 M_i、X_i、e′、h· 不影响;③ 杂质进入时晶体原子数增加、尺寸增大,原子逃逸到介质时尺寸减小。</div>
+<div>(2)<b>质量平衡</b>:两边质量相等;下标只表示位置,不影响质量;空位质量为零。</div>
+<div>(3)<b>电中性</b>:两边有效电荷总数相等。</div></div>
+<p><b>${e.n}</b>:<br>${e.steps.slice(0, P.eqStep).join('<br>')}</p>
+<div class="eqbox">${P.eqStep >= 3 ? eqHTML([...e.L.map(x => x[2] == null ? [x[0], x[1], null] : x), e.L[0][2] == null && e.L[0][1] !== '0' ? `—(${HN[e.host[0]]})→` : '→', ...e.R.flatMap((x, i) => i ? ['+', x] : [x])]) : '……'}</div>
+<p><b>两条规律</b>:① 低价正离子占据高价正离子位置时,该位置带负电,为保持电中性会产生负离子空位或间隙正离子;② 高价正离子占据低价正离子位置时,该位置带正电,会产生正离子空位或间隙负离子。</p>`; },
+  drawA(o) {
+    const g = o.g, W = o.w, H = o.h, e = EQ[P.eq], r = eqCheck(e);
+    const ck = [['位置关系', P.eqStep >= 2, r.pos, `Δ${e.host[0]} : Δ${e.host[1]} = ${r.dc} : ${r.da}`], ['电中性', P.eqStep >= 3, r.q === 0, `右 − 左 = ${r.q > 0 ? '+' : ''}${r.q}`], ['质量平衡', P.eqStep >= 3, r.mass, r.mass ? '元素守恒' : '不守恒']];
+    ck.forEach(([n, on, ok, d], i) => { const x = W * (0.2 + i * 0.3), y = H * 0.28, rr = Math.min(W, H) * 0.12, col = !on ? C.line : ok ? C.c2 : C.gap; g.fillStyle = col; g.globalAlpha = on ? .18 : .5; g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill(); g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = 2; g.stroke(); txt(g, n, x, y - 10, on ? col : C.muted, 15, 'center', 'middle', 700); txt(g, on ? (ok ? '✓' : '✗') : '…', x, y + 13, on ? col : C.muted, 18, 'center', 'middle', 700); if (on) txt(g, d, x, y + rr + 14, C.muted, 12.5, 'center', 'middle'); });
+    const items = [...e.L.map(x => x[2] == null ? [x[0], x[1], null] : x), e.L[0][2] == null && e.L[0][1] !== '0' ? `—(${HN[e.host[0]]})→` : '→', ...e.R.flatMap((x, i) => i ? ['+', x] : [x])];
+    const sz = Math.min(28, W * 0.035); txt(g, `基质 ${HN[e.host[0]]}:${e.host[0]} 位 : ${e.host[1]} 位 = ${e.host[2]} : ${e.host[3]}`, W / 2, H * 0.62, C.muted, 13, 'center', 'middle');
+    if (P.eqStep >= 1) eqDraw(g, items.slice(0, P.eqStep >= 3 ? items.length : items.length), W / 2, H * 0.8, sz, P.eqStep >= 3 ? (r.pos && r.q === 0 && r.mass ? C.accent : C.gap) : C.muted); else txt(g, '(第 2 步起显示方程)', W / 2, H * 0.8, C.muted, 14, 'center', 'middle');
+  },
+  drawB(o) {
+    const g = o.g, W = o.w, H = o.h, e = EQ[P.eq], rows = [e.host[0] + ' 位', e.host[1] + ' 位', '间隙 i'], cw = Math.min(W / 8, 46), r = eqCheck(e);
+    rows.forEach((rn, ri) => { const y = H * (0.18 + ri * 0.27), key = ri === 0 ? e.host[0] : ri === 1 ? e.host[1] : 'i'; txt(g, rn, 8, y, C.muted, 13, 'left', 'middle', 700); let x = W * 0.22;
+      e.R.forEach(([n, m, s, c]) => { if (s !== key) return; for (let j = 0; j < n; j++) { const v = m === 'V', col = v ? C.gap : c === 0 ? C.c2 : C.accent; g.strokeStyle = col; g.lineWidth = 2; g.setLineDash(v ? [4, 3] : []); g.strokeRect(x, y - cw / 2, cw - 6, cw - 6); g.setLineDash([]); if (!v) { g.fillStyle = col; g.globalAlpha = .2; g.fillRect(x, y - cw / 2, cw - 6, cw - 6); g.globalAlpha = 1; } kvDraw(g, m, s === key ? '' : s, c, x + 4, y - 3, 14, col); x += cw; } });
+      e.L.forEach(([n, m, s]) => { if (s !== key) return; txt(g, `(左边消耗 ${n} 个)`, x + 6, y - 3, C.muted, 12, 'left', 'middle'); });
+      if (ri < 2) txt(g, `Δ = ${ri === 0 ? r.dc : r.da}`, W - 8, y - 3, C.ink, 13, 'right', 'middle', 700); });
+  }
+});
+
+// ⑥ 平衡浓度推导
+const MET = [['Pb', 0.50], ['Al', 0.75], ['Mg', 0.87], ['Au', 0.94], ['Cu', 1.06], ['Pt', 1.50], ['W', 3.50]];
+const DER = [
+  'F = U − TS:系统是否稳定取决于自由能。N 个原子中形成 n 个空位:内能增加 ΔE = nE_v;振动熵增加 nΔS_f;组态熵 ΔS_c = k ln Ω。',
+  'Ω 是 n 个(不可区分的)空位在 N + n 个格点上的排列方式数:Ω = (N+n)! / (N! n!)',
+  'ΔF = nE_v − nTΔS_f − kT[ln(N+n)! − ln N! − ln n!](3-2)',
+  '用斯特林公式 ln x! ≈ x ln x − x:ΔF = nE_v − nTΔS_f − kT[(N+n)ln(N+n) − N ln N − n ln n](3-3)',
+  'dΔF/dn = E_v − TΔS_f + kT[ln n − ln(N+n)](3-4);d²ΔF/dn² = kT[1/n − 1/(N+n)] > 0(3-5) ⇒ 有极小值',
+  '令 dΔF/dn = 0:n_e/(N+n_e) = exp[−(E_v − TΔS_f)/kT](3-6)。N ≫ n_e 时 C_e = n_e/N = A exp(−E_v/kT),A = exp(ΔS_f/k) ≈ 1~10(3-7)。此时 (ΔF)_e = NkT ln[N/(N+n_e)] < 0'
+];
+STEPS.push({
+  tab: ['⑥ 平衡浓度的推导', '自由能极小'],
+  aT: '自由能变化 ΔF 随空位数 n 的变化', aS: '横轴 n/n_e,纵轴以 kT·n_e 为单位。焓项一直上升,组态熵项一开始下降得极快,二者相加出现极小值',
+  bT: '平衡空位浓度 C_e = A·exp(−E_v/kT) 随温度变化', bS: '纵轴为对数;虚线 = 间隙原子 C = A′exp(−E_i/kT)',
+  ctl: [['dstep', '推导进度', 0, 5, 1, v => '第 ' + (v + 1) + ' 步'], ['Ev', '空位形成能 E_v / eV', 0.3, 3.6, 0.01, v => v.toFixed(2)], ['Tk', '温度 T / K', 300, 1500, 10, v => v.toFixed(0)], ['dSf', '振动熵 ΔS_f / k', 0, 2.3, 0.05, v => v.toFixed(2) + '(A = ' + Math.exp(v).toFixed(1) + ')'], ['Ei', '间隙原子形成能 E_i / eV', 1, 5, 0.05, v => v.toFixed(2)]],
+  btn: MET.map(([n, e]) => [n + ' ' + e.toFixed(2) + ' eV', () => { P.Ev = e; syncCtl(); refreshLesson(); }]),
+  lesson: () => { const kT = kB * P.Tk, Ce = Math.exp(P.dSf - P.Ev / kT), Ci = Math.exp(-P.Ei / kT); return `<h3>⑥ 点缺陷的平衡浓度(统计热力学方法)</h3>
+<p>形成空位使内能(焓)升高,但也使熵增加。在一定温度下,存在一个使自由能最低的空位数——点缺陷是<b>热力学稳定的缺陷</b>,这与位错不同。</p>
+<div class="chain">${DER.slice(0, P.dstep + 1).map(d => `<div>${d}</div>`).join('')}</div>
+<p><b>当前</b>:T = ${P.Tk} K,kT = ${kT.toFixed(4)} eV,E_v = ${P.Ev.toFixed(2)} eV ⇒ C_e = ${sci(Ce)};间隙原子 C = ${sci(Ci)}。间隙原子形成能大得多,浓度小得多,通常可忽略——<b>金属的点缺陷主要是空位</b>。</p>
+<p>结论:E_v 越高,C_e 越低;E_v 一定时,温度越高,C_e 越高(表 3-1:500 K 时 Pb 9.2×10⁻⁶,W 5.7×10⁻³⁶;表 3-2:Cu 在 300 K 约 10⁻¹⁸,1000 K 约 4.6×10⁻⁶)。张联盟书用 Δh(热焓)、ΔG_s 表示,结果完全相同。</p>`; },
+  drawA(o) {
+    const g = o.g, W = o.w, H = o.h, kT = kB * P.Tk, L = P.Ev / kT - P.dSf, ax = axes(g, W, H, { x0: 0, x1: 3, y0: -3.2 * (L + 1), y1: 3 * L, xl: 'n / n_e', yl: 'ΔF / (kT·n_e)' });
+    const h = u => u * L, s = u => u <= 0 ? 0 : -u * (1 + L - Math.log(u)), f = u => u <= 0 ? 0 : u * (Math.log(u) - 1);
+    if (P.dstep >= 0) curve(g, h, 0, 3, ax.X, ax.Y, C.gap, 2, [], 120);
+    if (P.dstep >= 1) curve(g, s, 0.0005, 3, ax.X, ax.Y, C.c2, 2, [], 300);
+    if (P.dstep >= 2) curve(g, f, 0.0005, 3, ax.X, ax.Y, C.accent, 3.2, [], 300);
+    txt(g, `n(E_v − TΔS_f):焓与振动熵项`, ax.X(2.95), ax.Y(h(2.95)) + 10, C.gap, 12.5, 'right', 'top', 700);
+    if (P.dstep >= 1) txt(g, '−TΔS_c:组态熵项', ax.X(2.2), ax.Y(s(2.2)) + 8, C.c2, 12.5, 'right', 'top', 700);
+    if (P.dstep >= 2) { txt(g, 'ΔF = 两者之和', ax.X(2.9), ax.Y(f(2.9)) - 10, C.accent, 13, 'right', 'bottom', 700); }
+    if (P.dstep >= 5) { g.fillStyle = C.accent; g.beginPath(); g.arc(ax.X(1), ax.Y(-1), 6, 0, TAU); g.fill(); pill(g, '极小值:n = n_e,ΔF_e ≈ −kT·n_e', ax.X(1), ax.Y(-1) + 22, C.accent); }
+  },
+  drawB(o) {
+    const g = o.g, W = o.w, H = o.h, A = Math.exp(P.dSf), ax = axes(g, W, H, { x0: 300, x1: 1500, y0: -40, y1: 0, xl: 'T / K', yl: 'log₁₀ C' });
+    curve(g, T => Math.max(-40, Math.log10(A) - P.Ev / (kB * T) / Math.LN10), 300, 1500, ax.X, ax.Y, C.accent, 2.4);
+    curve(g, T => Math.max(-40, -P.Ei / (kB * T) / Math.LN10), 300, 1500, ax.X, ax.Y, C.gap, 1.8, [6, 4]);
+    const y = Math.log10(A) - P.Ev / (kB * P.Tk) / Math.LN10; if (y > -40) { g.fillStyle = C.accent; g.beginPath(); g.arc(ax.X(P.Tk), ax.Y(y), 6, 0, TAU); g.fill(); pill(g, 'C_e = ' + sci(Math.pow(10, y)), ax.X(P.Tk), ax.Y(y) - 16, C.accent); }
+    txt(g, '空位', ax.X(1450), ax.Y(Math.log10(A) - P.Ev / (kB * 1450) / Math.LN10) - 6, C.accent, 12, 'right', 'bottom', 700); txt(g, '间隙原子', ax.X(1450), ax.Y(Math.max(-40, -P.Ei / (kB * 1450) / Math.LN10)) - 6, C.gap, 12, 'right', 'bottom', 700);
+  }
+});
+
+// ⑦ 离子晶体热缺陷浓度
+const PRE7 = [['NaCl 肖特基 ≈2.2 eV', 2.2], ['AgBr 弗伦克尔 ≈1.1 eV', 1.1], ['MgO 肖特基 ≈6 eV', 6], ['Cu 空位 1.06 eV', 1.06]];
+const F7 = [['单质空位 exp(−E/kT)', E => kT => Math.exp(-E / kT), '#5E6072'], ['MX 肖特基 / 弗伦克尔 exp(−E/2kT)', E => kT => Math.exp(-E / 2 / kT), '#E8590C'], ['MX₂ 肖特基 [V″_Ca] = (1/4)^{1/3}·exp(−E/3kT)', E => kT => Math.cbrt(0.25) * Math.exp(-E / 3 / kT), '#1C7ED6']];
+STEPS.push({
+  tab: ['⑦ 离子晶体中的热缺陷浓度', '为什么指数里有 2、3'],
+  aT: 'log₁₀(缺陷浓度) 对 1000/T:直线的斜率 = −E/(m·k·ln10)', aS: '同一个形成能 E,分母里的 m = 1、2、3 让斜率差好几倍',
+  bT: '当前温度下的浓度', bS: '对数刻度',
+  ctl: [['E7', '形成一个(一对、一组)缺陷的自由焓 ΔG / eV', 0.5, 7, 0.05, v => v.toFixed(2)], ['T7', '温度 T / K', 300, 2000, 10, v => v.toFixed(0)]],
+  btn: PRE7.map(([n, e]) => [n, () => { P.E7 = e; syncCtl(); refreshLesson(); }]),
+  lesson: () => { const kT = kB * P.T7; return `<h3>⑦ 离子晶体中的热缺陷浓度</h3>
+<p><b>(一)统计热力学方法</b>(张联盟 3.2.3.1)。MX 型晶体形成肖特基缺陷时正负离子空位成对出现;形成弗伦克尔缺陷时 n 个间隙离子与 n 个空位成对出现,微观状态数相乘:</p>
+<div class="chain"><div class="q">W = W_i · W_v = [N! / ((N−n)! n!)]²   ⇒   ΔS_c = 2k ln[N! / ((N−n)! n!)]</div><div class="q">ΔG = nΔh − 2kT ln[…] − nTΔS_v,对 n 求导令其为零 ⇒ n/N = exp(−ΔG_F / 2kT)</div><div>组态熵多了一个因子 2,所以指数里出现 2:<b>一个缺陷“对”的能量由两个缺陷分摊</b>。肖特基同理:n/N = exp(−ΔG_s / 2kT)。</div></div>
+<p><b>(二)化学平衡方法</b>:把缺陷当作化学物质,用${T('质量作用定律')}和 ΔG = −RT ln K。</p>
+<div class="chain"><div>CaF₂ 肖特基:${eqHTML([[1, '0', null], '→', [1, 'V', 'Ca', -2], '+', [2, 'V', 'F', 1]])},[V·_F] = 2[V″_Ca],K = [V″_Ca][V·_F]² / [0] = 4[V″_Ca]³ ⇒ <b>[V″_Ca] = (1/4)^{1/3} exp(−ΔG/3RT)</b></div>
+<div>AgBr 弗伦克尔:${eqHTML([[1, 'Ag', 'Ag', 0], '→', [1, 'Ag', 'i', 1], '+', [1, 'V', 'Ag', -1]])},[Ag_Ag] ≈ 1 ⇒ <b>[Ag·_i] = [V′_Ag] = exp(−ΔG/2RT)</b></div>
+<div>这里 ΔG 是形成 1 mol 缺陷的自由焓,用 R;按每个缺陷计就用 k,二者等价。振动熵和体积变化一般可忽略,所以实际计算常用形成能代替 ΔG。</div></div>
+<p><b>当前</b> T = ${P.T7} K,ΔG = ${P.E7.toFixed(2)} eV:${F7.map(([n, f]) => `${n.split(' ')[0]} ${sci(f(P.E7)(kT))}`).join(';')}。</p>`; },
+  drawA(o) {
+    const g = o.g, W = o.w, H = o.h, ax = axes(g, W, H, { x0: 0.5, x1: 3.4, y0: -40, y1: 0, xl: '1000 / T  (K⁻¹)', yl: 'log₁₀ c' });
+    F7.forEach(([n, f, col], i) => { curve(g, x => Math.max(-40, Math.log10(f(P.E7)(kB * 1000 / x))), 0.5, 3.4, ax.X, ax.Y, col, 2.4); txt(g, n.split(' ')[0], ax.X(0.55), ax.Y(Math.max(-40, Math.log10(f(P.E7)(kB * 1000 / 0.55)))) - 4 - i * 2, col, 12, 'left', 'bottom', 700); });
+    const xv = 1000 / P.T7; g.strokeStyle = C.muted; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(ax.X(xv), ax.T); g.lineTo(ax.X(xv), ax.T + ax.ph); g.stroke(); g.setLineDash([]); txt(g, `T = ${P.T7} K`, ax.X(xv) + 4, ax.T + 4, C.muted, 12, 'left', 'top', 700);
+  },
+  drawB(o) {
+    const g = o.g, W = o.w, H = o.h, kT = kB * P.T7, ax = axes(g, W, H, { x0: 0, x1: 3, y0: -40, y1: 0, xl: '', yl: 'log₁₀ c', xt: [[0.5, '单质'], [1.5, 'MX'], [2.5, 'MX₂']] });
+    F7.forEach(([n, f, col], i) => { const v = Math.max(-40, Math.log10(f(P.E7)(kT))); g.fillStyle = col; g.globalAlpha = .6; g.fillRect(ax.X(i + 0.25), ax.Y(v), ax.X(0.5) - ax.X(0), ax.Y(-40) - ax.Y(v)); g.globalAlpha = 1; txt(g, sci(Math.pow(10, v)), ax.X(i + 0.5), ax.Y(v) - 4, C.ink, 12, 'center', 'bottom', 700); });
+  }
+});
+
+// ⑧ 外力作用下的运动
+const M8 = { pos: 0, cam: 0, anim: null, nR: 0, nL: 0, time: 0, acc: 0 };
+function reset8() { Object.assign(M8, { pos: 0, cam: 0, anim: null, nR: 0, nL: 0, time: 0, acc: 0 }); }
+function rates8() { const base = 4 * Math.exp(-(P.E8 - 2) * 0.75), up = Math.exp(P.f8 / 2), dn = Math.exp(-P.f8 / 2); return P.mv === 0 ? { R: base * up, L: base * dn, base } : { R: base * dn, L: base * up, base }; }
+STEPS.push({
+  tab: ['⑧ 热缺陷在外力下的运动', '倾斜的势垒'],
+  aT: '上:一维原子列中的缺陷;下:缺陷所处的势能曲线(外力 F 指向右)', aS: '无外力时左右跳的几率相同(布朗运动);加外力后势能曲线倾斜',
+  bT: '漂移速度与外力:v ∝ 2 sinh(Fa / 2kT)', bS: '红点 = 模拟测得的平均速度;虚线 = 小外力时的线性近似',
+  ctl: [['mv', '缺陷', 0, 1, 1, v => ['间隙原子', '空位'][v]], ['f8', '外力 Fa / kT', -4, 4, 0.1, v => v.toFixed(1)], ['E8', '势垒 E / kT(温度越高,E/kT 越小)', 2, 9, 0.1, v => v.toFixed(1)]],
+  btn: [['清零计数', reset8]],
+  lesson: () => { const r = rates8(); return `<h3>⑧ 热缺陷在外力作用下的运动</h3>
+<p>热缺陷的产生与复合始终处于动态平衡,缺陷始终在运动。<b>无外场时迁移完全无序;有外场时可以定向迁移</b>,从而实现离子导电、扩散、烧结等传输过程。空位运动就是靠与周围原子不断换位:空位运动的同时原子在迁移——<b>点缺陷运动造成的原子迁移正是扩散现象的基础</b>。空位跳动必须越过的能垒叫${T('迁移能')}。空位运动到间隙原子处会复合,运动到位错、晶界、表面处会消失。</p>
+<div class="chain"><div><b>间隙原子</b>:无外力时向左、向右跳的几率相同 P = ν₀₂ exp(−E₂/kT)。加恒定外力 F(势能 U = −Fx),左侧势垒升高 Fa/2,右侧降低 Fa/2:</div>
+<div class="q">P_R = ν exp[−(E − Fa/2)/kT],P_L = ν exp[−(E + Fa/2)/kT]</div>
+<div class="q">ΔP = P_R − P_L = ν exp(−E/kT) · 2 sinh(Fa/2kT),v = aΔP</div>
+<div><b>空位</b>:外力不是作用在空位上,而是作用在周围原子上。左侧原子顺着外力跳进空位更容易 ⇒ 空位向左跳更容易,v = −aν exp(−E₁/kT) · 2 sinh(Fa/2kT),<b>负号表示空位运动方向与外力相反</b>。</div></div>
+<p><b>当前</b>:每秒向右跳 ${r.R.toFixed(2)} 次,向左 ${r.L.toFixed(2)} 次(动画时间刻度)。已跳:右 ${M8.nR}、左 ${M8.nL},净位移 ${M8.nR - M8.nL} a。</p>`; },
+  enter() { reset8(); },
+  tick(dt) { const r = rates8(); M8.time += dt; if (M8.anim) { M8.anim.p += dt / 0.3; if (M8.anim.p >= 1) { M8.pos += M8.anim.d; M8.anim = null; } } else { const tot = r.R + r.L; if (Math.random() < tot * dt) { const d = Math.random() < r.R / tot ? 1 : -1; M8.anim = { d, p: 0 }; if (d > 0) M8.nR++; else M8.nL++; if (cur === 7 && (M8.nR + M8.nL) % 3 === 0) refreshLesson(); } } M8.cam += (M8.pos - M8.cam) * Math.min(1, dt * 2); },
+  drawA(o) {
+    const g = o.g, W = o.w, H = o.h, s = Math.min(W / 18, H / 5.2), yA = H * 0.27, cx = W / 2, ap = M8.anim ? ease(M8.anim.p) * M8.anim.d : 0, dpos = M8.pos + ap, X = i => cx + (i - M8.cam) * s, i0 = Math.floor(M8.cam - W / 2 / s) - 1, i1 = Math.ceil(M8.cam + W / 2 / s) + 1;
+    for (let i = i0; i <= i1; i++) { if (P.mv === 1) { if (i === M8.pos) { vac(g, X(i), yA, s * 0.4); continue; } if (M8.anim && i === M8.pos + M8.anim.d) { sphere(g, X(i) - ease(M8.anim.p) * M8.anim.d * s, yA, s * 0.4, COL.M, 0.85); continue; } } sphere(g, X(i), yA, s * 0.4, COL.M, 0.8); sphere(g, X(i), yA - s, s * 0.4, COL.M, 0.35); sphere(g, X(i), yA + s, s * 0.4, COL.M, 0.35); }
+    if (P.mv === 0) sphere(g, X(dpos + 0.5), yA, s * 0.28, COL.imp, 1);
+    if (P.f8 >= 0) arrow(g, W - 110, 18, W - 20, 18, C.accent, 3); else arrow(g, W - 20, 18, W - 110, 18, C.accent, 3); txt(g, '外力 F', W - 116, 18, C.accent, 13, 'right', 'middle', 700);
+    // 势能曲线(只画缺陷附近 ±4 个间距,纵向自动缩放)
+    const sg = P.mv === 0 ? -1 : 1, off = P.mv === 0 ? 0.5 : 0, xc = M8.pos + off, U = x => (P.E8 / 2) * (1 - Math.cos(TAU * (x - off))) + sg * P.f8 * (x - xc);
+    const top = H * 0.5, bot = H * 0.86, span = P.E8 + Math.abs(P.f8) * 4.5 + 0.5, k = (bot - top) / span, ymid = (top + bot) / 2, Y = u => ymid - u * k;
+    const xs0 = xc - 4.2, xs1 = xc + 4.2, SX = x => cx + (x - off - M8.cam) * s + (off ? s * 0.5 : 0);
+    g.strokeStyle = C.c2; g.lineWidth = 2.2; g.beginPath(); for (let q = 0; q <= 240; q++) { const x = xs0 + (xs1 - xs0) * q / 240, y = Y(U(x)); q ? g.lineTo(SX(x), y) : g.moveTo(SX(x), y); } g.stroke();
+    const xp = dpos + off, yp = Y(U(xp)) - (M8.anim ? Math.sin(PI * M8.anim.p) * P.E8 * k : 0); g.fillStyle = P.mv === 0 ? COL.imp : C.gap; g.beginPath(); g.arc(SX(xp), yp - 7, 7, 0, TAU); g.fill();
+    const fs = clamp(W / 50, 10.5, 13);
+    txt(g, `向右势垒 E ${P.mv === 0 ? '−' : '+'} Fa/2 = ${(P.E8 - (P.mv === 0 ? 1 : -1) * P.f8 / 2).toFixed(2)} kT`, W - 8, H - 6, C.ink, fs, 'right', 'bottom', 700); txt(g, `向左势垒 E ${P.mv === 0 ? '+' : '−'} Fa/2 = ${(P.E8 + (P.mv === 0 ? 1 : -1) * P.f8 / 2).toFixed(2)} kT`, W - 8, H - 8 - fs * 1.4, C.ink, fs, 'right', 'bottom', 700);
+    txt(g, P.mv === 0 ? '间隙原子(红)顺着外力漂移' : '空位(虚线)逆着外力漂移;实际是原子顺着外力跳进空位', 10, 10, C.ink, 13, 'left', 'top', 700);
+  },
+  drawB(o) {
+    const g = o.g, W = o.w, H = o.h, sg = P.mv === 0 ? 1 : -1, ax = axes(g, W, H, { x0: -4, x1: 4, y0: -15, y1: 15, xl: 'Fa / kT', yl: 'v / (aν e^{−E/kT})' });
+    curve(g, f => sg * 2 * Math.sinh(f / 2), -4, 4, ax.X, ax.Y, C.accent, 2.4); curve(g, f => sg * f, -4, 4, ax.X, ax.Y, C.muted, 1.5, [5, 4]);
+    g.fillStyle = C.accent; g.beginPath(); g.arc(ax.X(P.f8), ax.Y(sg * 2 * Math.sinh(P.f8 / 2)), 6, 0, TAU); g.fill();
+    if (M8.time > 3) { const r = rates8(), vm = (M8.nR - M8.nL) / M8.time / r.base; g.fillStyle = C.gap; g.beginPath(); g.arc(ax.X(P.f8), ax.Y(clamp(vm, -15, 15)), 5, 0, TAU); g.fill(); }
+    txt(g, sg > 0 ? '间隙原子:与外力同向' : '空位:与外力反向', ax.L + 8, ax.T + 6, C.ink, 13, 'left', 'top', 700);
+  }
+});
+
+// ⑨ 离子导电
+const V9 = []; let n9 = 0;
+function init9() { V9.length = 0; }
+STEPS.push({
+  tab: ['⑨ 热缺陷与离子导电', '能斯特–爱因斯坦'],
+  aT: '纯 MX 晶体与掺杂晶体的电导率:log(σT) 对 1000/T', aS: '实线 = 本征(热缺陷)贡献;虚线 = 杂质缺陷贡献(补充);粗线 = 总和',
+  bT: '电场下正离子空位的漂移(示意)', bS: '空位数随温度增加;正离子顺电场跳,正离子空位逆电场移动',
+  ctl: [['T9', '温度 T / K', 400, 1400, 5, v => v.toFixed(0)], ['Ef9', '肖特基形成能 ΔG_s / eV', 1, 4, 0.05, v => v.toFixed(2)], ['Em9', '正离子迁移能 E_c / eV', 0.3, 1.5, 0.05, v => v.toFixed(2)], ['imp9', '杂质缺陷浓度 log₁₀', -8, -2, 0.1, v => '10^' + v.toFixed(1)]],
+  lesson: () => `<h3>⑨ 热缺陷与晶体的离子导电性</h3>
+<div class="chain"><div>电流密度 j = n z e V,欧姆定律 ⇒ σ = j/ε = n z e μ,${T('迁移率')} μ = V/ε。多种载流子时 σ = Σ nᵢzᵢeμᵢ。</div>
+<div>纯净晶体中只有本征缺陷,缺陷在电场中携带有效电荷漂移:σ = σ_c + σ_a。外力 F = zeε,代入第 ⑧ 步的空位漂移速度:V_c = aν_c exp(−E_c/kT) · 2 sinh(azeε/2kT)。</div>
+<div>一般电场下 azeε ≪ 2kT,sinh x ≈ x ⇒ V_c = (a²zeε/kT) ν_c exp(−E_c/kT)。</div>
+<div>纯 MX 晶体中 n_c = n_a = n ⇒ <b>σ = n z²e² D / kT</b>,D = a²ν_c exp(−E_c/kT) + a²ν_a exp(−E_a/kT) 是扩散系数——这就是${T('能斯特–爱因斯坦方程')}。</div></div>
+<p>结论:<b>离子电导率取决于热缺陷的多少(n ∝ exp(−ΔG_s/2kT))和缺陷漂移的快慢(D)</b>。所以本征区 σT ∝ exp[−(ΔG_s/2 + E_c)/kT],控制缺陷的数量就能改变导电性能。</p>
+<p style="color:var(--muted)">补充:掺入不等价杂质(如 CaCl₂ 加入 KCl 产生 V′_K)后,低温下空位数由杂质固定,只剩迁移项,直线变平(斜率 −E_c/k),图中出现拐折——这是后面“电导率”章节的伏笔。</p>`,
+  enter() { init9(); },
+  tick(dt) { const kT = kB * P.T9, nInt = Math.exp(-P.Ef9 / 2 / kT), nTot = nInt + Math.pow(10, P.imp9); const want = clamp(Math.round(4 * (Math.log10(nTot) + 9)), 1, 40); while (V9.length < want) V9.push({ x: Math.random(), y: Math.random(), a: null }); while (V9.length > want) V9.pop(); const rate = 30 * Math.exp(-P.Em9 / kT) / Math.exp(-0.8 / (kB * 800)); V9.forEach(v => { if (Math.random() < Math.min(1, rate * dt)) { const r = Math.random(); if (r < 0.32) { v.x -= 0.03; n9++; } else if (r < 0.5) v.x += 0.03; else v.y += (r < 0.75 ? 1 : -1) * 0.03; v.x = (v.x + 1) % 1; v.y = (v.y + 1) % 1; } }); },
+  drawA(o) {
+    const g = o.g, W = o.w, H = o.h;
+    const intr = x => { const kT = kB * 1000 / x; return Math.log10(Math.exp(-P.Ef9 / 2 / kT) * Math.exp(-P.Em9 / kT)) + 12; }, ext = x => { const kT = kB * 1000 / x; return Math.log10(Math.pow(10, P.imp9) * Math.exp(-P.Em9 / kT)) + 12; }, tot = x => Math.log10(Math.pow(10, intr(x)) + Math.pow(10, ext(x)));
+    const yA = Math.ceil(Math.max(tot(0.7), 0) + 1), yB = Math.floor(Math.min(intr(2.5), ext(2.5)) - 1), ax = axes(g, W, H, { x0: 0.7, x1: 2.5, y0: Math.max(yB, yA - 40), y1: yA, xl: '1000 / T  (K⁻¹)', yl: 'log₁₀(σT)(相对)' });
+    curve(g, intr, 0.7, 2.5, ax.X, ax.Y, C.c2, 1.8); curve(g, ext, 0.7, 2.5, ax.X, ax.Y, C.c1, 1.8, [6, 4]); curve(g, tot, 0.7, 2.5, ax.X, ax.Y, C.accent, 3.2);
+    const xv = 1000 / P.T9; g.fillStyle = C.accent; g.beginPath(); g.arc(ax.X(xv), ax.Y(tot(xv)), 6, 0, TAU); g.fill();
+    txt(g, `本征区斜率 ∝ −(ΔG_s/2 + E_c) = −${(P.Ef9 / 2 + P.Em9).toFixed(2)} eV`, ax.L + 8, ax.T + 6, C.c2, 12.5, 'left', 'top', 700); txt(g, `杂质区斜率 ∝ −E_c = −${P.Em9.toFixed(2)} eV`, ax.L + 8, ax.T + 24, C.c1, 12.5, 'left', 'top', 700);
+  },
+  drawB(o) {
+    const g = o.g, W = o.w, H = o.h, G = grid(W, H, 12, 9), s = G.s;
+    for (let i = 0; i < G.nx; i++) for (let j = 0; j < G.ny; j++) { const cat = (i + j) % 2 === 0; sphere(g, G.X(i), G.Y(j), cat ? s * 0.22 : s * 0.36, cat ? COL.cat : COL.an, cat ? 0.8 : 0.4); }
+    V9.forEach(v => { const x = v.x * W, y = v.y * H; g.fillStyle = C.bg || '#fff'; g.beginPath(); g.arc(x, y, s * 0.28, 0, TAU); g.fill(); vac(g, x, y, s * 0.28); });
+    arrow(g, 20, H - 14, 110, H - 14, C.accent, 3); txt(g, '电场 ε', 116, H - 14, C.accent, 13, 'left', 'middle', 700); txt(g, `正离子空位 ${V9.length} 个(示意,对数映射)`, 8, 8, C.ink, 12.5, 'left', 'top', 700);
+  }
+});
+
+// ⑩ 过饱和点缺陷
+function quench(Ev, Em, R) { const Th = 1300, Tl = 300, nu = 1e7, pts = []; let c = Math.exp(-Ev / (kB * Th)); const N = 1400; for (let k = 0; k <= N; k++) { const T = Th - (Th - Tl) * k / N; const ce = Math.exp(-Ev / (kB * T)); if (k) { const dt = (Th - Tl) / N / R, kk = nu * Math.exp(-Em / (kB * T)); c = ce + (c - ce) * Math.exp(-kk * dt); } pts.push([T, c, ce]); } return pts; }
+STEPS.push({
+  tab: ['⑩ 过饱和点缺陷', '淬火 · 辐照 · 塑性变形'],
+  aT: '从 1300 K 冷却到室温:实际空位浓度(粗线)与平衡浓度(细线)', aS: '空位要扩散到晶界、表面、位错处才能消失;冷得太快就来不及,被“冻结”下来',
+  bT: '冷却到室温后的空位浓度', bS: '对数刻度',
+  ctl: [['rate10', '冷却速度 log₁₀(K/s)', -2, 5, 0.1, v => '10^' + v.toFixed(1) + ' K/s'], ['Ev10', '空位形成能 E_v / eV', 0.6, 2, 0.01, v => v.toFixed(2)], ['Em10', '空位迁移能 E_m / eV', 0.4, 1.4, 0.01, v => v.toFixed(2)]],
+  btn: [['慢冷(炉冷)', () => { P.rate10 = -1.5; syncCtl(); }], ['空冷', () => { P.rate10 = 1; syncCtl(); }], ['水淬', () => { P.rate10 = 3.5; syncCtl(); }]],
+  lesson: () => `<h3>⑩ ${T('过饱和点缺陷')}与点缺陷的作用</h3>
+<p>常温下热力学平衡的点缺陷浓度很小,但在某些特殊情况下晶体可以具有超过平衡浓度的点缺陷:</p>
+<div class="chain"><div>(1)<b>${T('淬火')}法</b>:把晶体加热到高温,形成较多空位,再从高温快速冷却,空位来不及消失,在低温形成过饱和空位(左图)。</div>
+<div>(2)<b>辐照法</b>:快中子、重粒子、电子等高能粒子辐照时,同时形成数量相等的空位和间隙原子。核反应堆中裂变产生的快中子平均能量约 2 MeV,能把原子从结点上撞出,被撞原子还会继续撞击其他原子。</div>
+<div>(3)<b>塑性变形</b>:通过位错的相互作用(如割阶运动)也可以产生过饱和点缺陷。</div></div>
+<p>过饱和点缺陷是<b>非平衡缺陷,不稳定</b>,加热时会通过运动而消失,最后趋于平衡浓度。</p>
+<p><b>点缺陷对性能的影响</b>:使电阻增加、体积膨胀、密度减小;加速与扩散有关的相变、化学热处理以及高温下的塑性变形和断裂;过饱和点缺陷还可提高金属的屈服强度;淬火、塑性变形、辐照后的大量点缺陷易聚集成位错环等;软钢屈服点高的现象与碳原子在位错线周围聚集有关。点缺陷也与介电、光吸收与发射等光电性质密切相关。</p>
+<p><b>其他晶体的点缺陷</b>:离子晶体、共价晶体、聚合物晶体中同样存在空位和自间隙原子。但离子晶体还要求局部电中性,所以肖特基缺陷只能是等量的正负离子空位同时存在,弗伦克尔缺陷只能是等量的正离子空位和正离子间隙。</p>`,
+  drawA(o) {
+    const g = o.g, W = o.w, H = o.h, ax = axes(g, W, H, { x0: 300, x1: 1300, y0: -20, y1: 0, xl: 'T / K(从右向左冷却)', yl: 'log₁₀ c' });
+    const pts = quench(P.Ev10, P.Em10, Math.pow(10, P.rate10));
+    curve(g, T => Math.max(-20, -P.Ev10 / (kB * T) / Math.LN10), 300, 1300, ax.X, ax.Y, C.muted, 1.6, [5, 4]);
+    [-2, 0, 2, 4].forEach(r => { const q = quench(P.Ev10, P.Em10, Math.pow(10, r)); g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); q.forEach(([T, c], i) => { const y = ax.Y(Math.max(-20, Math.log10(c))); i ? g.lineTo(ax.X(T), y) : g.moveTo(ax.X(T), y); }); g.stroke(); });
+    g.strokeStyle = C.accent; g.lineWidth = 3; g.beginPath(); pts.forEach(([T, c], i) => { const y = ax.Y(Math.max(-20, Math.log10(c))); i ? g.lineTo(ax.X(T), y) : g.moveTo(ax.X(T), y); }); g.stroke();
+    const k = Math.floor(((P.t * 0.25) % 1) * (pts.length - 1)), [Tm, cm] = pts[k]; g.fillStyle = C.gap; g.beginPath(); g.arc(ax.X(Tm), ax.Y(Math.max(-20, Math.log10(cm))), 6, 0, TAU); g.fill();
+    txt(g, '虚线 = 平衡浓度 C_e(T);浅线 = 10⁻²、1、10²、10⁴ K/s', ax.L + 8, ax.T + 6, C.muted, 12, 'left', 'top');
+  },
+  drawB(o) {
+    const g = o.g, W = o.w, H = o.h, pts = quench(P.Ev10, P.Em10, Math.pow(10, P.rate10)), cf = pts[pts.length - 1][1], ce = pts[pts.length - 1][2];
+    const ax = axes(g, W, H, { x0: 0, x1: 2, y0: -20, y1: 0, xl: '', yl: 'log₁₀ c(300 K)', xt: [[0.5, '平衡浓度'], [1.5, '实际保留']] });
+    [[0.5, ce, C.muted], [1.5, cf, C.accent]].forEach(([x, v, col]) => { const y = Math.max(-20, Math.log10(v)); g.fillStyle = col; g.globalAlpha = .6; g.fillRect(ax.X(x - 0.3), ax.Y(y), ax.X(0.6) - ax.X(0), ax.Y(-20) - ax.Y(y)); g.globalAlpha = 1; txt(g, sci(v), ax.X(x), ax.Y(y) - 4, C.ink, 12.5, 'center', 'bottom', 700); });
+    txt(g, `过饱和倍数 ≈ 10^${Math.max(0, Math.log10(cf / ce)).toFixed(1)}`, ax.L + ax.pw / 2, ax.T + 8, C.gap, 14, 'center', 'top', 700);
+  }
+});
+/* ================= 框架 ================= */
+let cur = 0;
+$('tabs').innerHTML = STEPS.map((s, i) => `<button class="tab" data-s="${i}" aria-pressed="${i === 0}">${s.tab[0]}<small>${s.tab[1]}</small></button>`).join('');
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) setStep(+b.dataset.s); });
+function setStep(i) {
+  cur = i; const s = STEPS[i];
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === i)));
+  $('aTitle').textContent = s.aT; $('aSub').textContent = s.aS; $('bTitle').textContent = s.bT; $('bSub').textContent = s.bS;
+  if (typeof refreshLesson === 'function') refreshLesson(); else $('lesson').innerHTML = s.lesson(); if (typeof buildOps === 'function') buildOps(); if (s.enter) s.enter.call(s);
+  $('ctl').innerHTML = (s.ctl || []).map(([k, l, mn, mx, st]) => `<div class="field"><label for="c_${k}">${l}</label><output id="o_${k}"></output><input id="c_${k}" data-k="${k}" type="range" min="${mn}" max="${mx}" step="${st}"></div>`).join('');
+  $('btns').innerHTML = (s.btn || []).map(([l], j) => `<button class="btn" data-b="${j}">${l}</button>`).join('');
+  $('read').hidden = true;
+  syncCtl();
+}
+$('ctl').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; P[k] = +e.target.value; if (k === 'a' || k === 'xi') getJ(); P.wanAuto = false; P.siAuto = false; if (k === 'pathS') P.playing = false; syncCtl(); });
+$('btns').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; STEPS[cur].btn[+b.dataset.b][1](); });
+function syncCtl(quiet) { (STEPS[cur].ctl || []).forEach(([k, , , , , f]) => { const el = $('c_' + k); if (!el) return; if (!quiet || document.activeElement !== el) el.value = P[k]; $('o_' + k).textContent = f(P[k]); }); }
+$('cvA').addEventListener('click', e => { const s = STEPS[cur]; if (!s.click) return; const r = e.currentTarget.getBoundingClientRect(); s.click.call(s, e.clientX - r.left, e.clientY - r.top); });
+
+{ const c = $('cvA'); let dn = false;
+  const at = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  c.addEventListener('pointerdown', e => { const s = STEPS[cur]; if (!s.drag) return; dn = true; c.setPointerCapture(e.pointerId); s.drag.call(s, ...at(e)); });
+  c.addEventListener('pointermove', e => { const s = STEPS[cur]; c.style.cursor = s.drag ? 'crosshair' : 'default'; if (dn && s.drag) s.drag.call(s, ...at(e)); });
+  c.addEventListener('pointerup', () => dn = false); c.addEventListener('pointercancel', () => dn = false); }
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; P.t += dt;
+  const s = STEPS[cur]; if (s.tick) s.tick.call(s, dt);
+  if (cvs.cvA.w) s.drawA.call(s, begin('cvA')); if (cvs.cvB.w) s.drawB.call(s, begin('cvB'));
+  requestAnimationFrame(frame);
+}
+const themeRefresh = () => readColors();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeRefresh);
+new MutationObserver(themeRefresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+readColors(); setStep(0); requestAnimationFrame(frame);
+
+var refreshLesson = function () { $('lesson').innerHTML = STEPS[cur].lesson(); };
+$('ctl').addEventListener('input', e => { refreshLesson(); if (e.target.dataset.k === 'mv' || e.target.dataset.k === 'f8' || e.target.dataset.k === 'E8') reset8(); });
+window.sim = { P, STEPS, setStep, EQ, eqCheck, quench, M8 };
+})();
+</script>
+
+</body>
+</html>
